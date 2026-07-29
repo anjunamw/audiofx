@@ -1,11 +1,13 @@
 # Portable, neutral starter configuration.
 #
-# Set `output` to the exact name reported by `./ffx.sh debug` or
-# `.build/release/audiofx --list-devices`. Add `mic` only when you want
-# audiofx to pin the macOS default input while the pipeline is running.
+# `System Audio` is materialized by the app as a private native Core Audio tap;
+# it is not a driver or other prerequisite. Set `output` to the exact name
+# reported by `./ffx.sh debug` or `.build/release/audiofx --list-devices`. Add
+# `mic` only when you want audiofx to pin the macOS default input while the
+# pipeline is running.
 
 [device]
-input = "BlackHole 2ch"
+input = "System Audio"
 output = "MacBook Pro Speakers"
 sample_rate = 48000
 bit_depth = 32

@@ -16,7 +16,7 @@ Defines the input capture device, output playback device, and audio format.
 
 ```toml
 [device]
-input = "BlackHole 2ch"
+input = "System Audio"
 output = "MacBook Pro Speakers"
 # mic = "USB Microphone"
 sample_rate = 48000.0
@@ -28,13 +28,13 @@ peak_hold_ms = 1500.0
 
 | Key            | Type   | Default   | Description                                                        |
 |----------------|--------|-----------|--------------------------------------------------------------------|
-| `input`        | string | required  | Name of the input audio device (must match macOS device name)      |
+| `input`        | string | `"System Audio"` | Native capture mode owned by Audio Effects. An advanced user may instead provide an explicit physical input-device name |
 | `output`       | string | required  | Name of the output audio device (must match macOS device name)     |
 | `mic`          | string | none      | Optional. After a successful bundled-app start, the macOS default input pins to this device (case-insensitive contains match). An absent device leaves the input untouched. `ffx start` reads `FFX_MIC_DEVICE` instead |
 | `sample_rate`  | float  | `48000.0` | Requested sample rate in Hz. Support is validated on both devices, then applied and read back |
 | `bit_depth`    | int    | `32`      | Paired bit depth for both the HAL client and physical output stream: `16`, `24`, or `32`. The selected device may supply compatible signed-integer PCM or 32-bit Float PCM; the internal Audio Unit DSP graph remains planar Float32 |
 | `buffer_size`  | int    | `512`     | Requested CoreAudio buffer in frames. Each device clamps it to its advertised range; the effective value is applied and read back |
-| `monitor_rate` | float  | `0.3`     | Meter snapshot interval in seconds. The native window coalesces updates and never redraws faster than 30 FPS |
+| `monitor_rate` | float  | `0.1`     | Meter snapshot interval in seconds. The native window coalesces updates and never redraws faster than 30 FPS |
 | `peak_hold_ms` | float  | `1500.0`  | How long the native levels window holds a peak value/marker before it decays at 20 dB/s. `0` disables holding |
 
 Run `audiofx --list-devices` or `ffx debug` to see available device names and
@@ -42,12 +42,17 @@ their current sample rates. `audiofx --list-formats "DEVICE NAME"` performs a
 read-only query of every exact runtime-client + physical-output pair audiofx can
 use on one output device.
 
-The double-clicked `Audio Effects.app` applies the complete macOS system route
-itself after the DSP graph starts: the system default output switches into
-`input` (so system audio flows through the pipeline) and, when `mic` is set and
-connected, the system default input pins to `mic`. The app's Stop action
-restores the direct output. `ffx start`/`ffx stop` perform the same switches
-externally via `SwitchAudioSource`.
+With the default `input = "System Audio"`, the app creates a private native Core
+Audio process tap and aggregate input before graph preflight. It excludes its
+own output from capture, suppresses the original unprocessed path while the tap
+is being read, and leaves the macOS default output unchanged. Stop destroys the
+private aggregate and tap. No audio driver, package manager, administrator
+access, or external routing command is involved.
+
+When `mic` is set and connected, the app pins the macOS default input to that
+device after startup. This is independent of native system-audio capture.
+Advanced configurations that replace `System Audio` with an explicit physical
+or external loopback input retain the legacy device-routing behavior.
 
 `bit_depth` is one exact output-route request, not a description of the DSP
 graph. `audiofx` selects a compatible 16-, 24-, or 32-bit PCM format for both

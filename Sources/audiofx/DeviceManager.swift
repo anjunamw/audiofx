@@ -2227,6 +2227,9 @@ final class DeviceWatcher: @unchecked Sendable {
     }
 
     private func activate() {
+        let usesNativeCapture = AudioFXCaptureInput.isSystemAudio(
+            config.device.inputDevice
+        )
         var defAddr = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultOutputDevice, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
         var defSize = UInt32(MemoryLayout<AudioDeviceID>.size)
         AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &defAddr, 0, nil, &defSize, &savedOutputDeviceID)
@@ -2236,6 +2239,22 @@ final class DeviceWatcher: @unchecked Sendable {
         }
         guard let bhID = DeviceManager.findDevice(name: config.device.inputDevice) else { return }
         guard let loxID = DeviceManager.findDevice(name: config.device.outputDevice) else { return }
+        if usesNativeCapture {
+            let newPipeline = AudioPipeline(config: config, verbose: isVerbose)
+            do {
+                try newPipeline.start()
+                pipeline = newPipeline
+                isActive = true
+                print(
+                    "[watcher] Native System Audio pipeline started; direct output route preserved"
+                )
+            } catch {
+                printError(
+                    "[watcher] Failed to start native System Audio pipeline: \(error.localizedDescription)"
+                )
+            }
+            return
+        }
         // Mirror the DAC's native sample rate onto BlackHole so Apple Music's output
         // never has to traverse an implicit sample-rate converter on the way in.
         if let mirrored = DeviceManager.mirrorSampleRate(from: loxID, to: bhID) {
@@ -2305,7 +2324,9 @@ final class DeviceWatcher: @unchecked Sendable {
         pipeline?.stop()
         pipeline = nil
         isActive = false
-        if savedOutputDeviceID != 0 {
+        if AudioFXCaptureInput.isSystemAudio(config.device.inputDevice) {
+            savedOutputDeviceID = 0
+        } else if savedOutputDeviceID != 0 {
             let deviceStillExists = DeviceManager.listDevices().contains { $0.id == savedOutputDeviceID }
             if deviceStillExists {
                 DeviceManager.setDefaultOutputDeviceBestEffort(savedOutputDeviceID)

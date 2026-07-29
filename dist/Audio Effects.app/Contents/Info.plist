@@ -28,8 +28,10 @@
 	<string>15.0</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>Audio Effects captures your Mac&apos;s playback so it can apply the processing chain and send the result to your selected speakers or audio interface.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Audio Effects processes the system audio stream captured from your selected input device.</string>
+	<string>Audio Effects uses microphone access only when you explicitly configure a physical audio input instead of native System Audio.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>

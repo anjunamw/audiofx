@@ -2,6 +2,36 @@
 
 Generated from the beads issue tracker. Each entry references its tracker id.
 
+## 2026-07-29 — audiofx-clz
+
+Made the distributed DMG self-contained at runtime and replaced the virtual
+loopback prerequisite with Apple's native Core Audio process-tap API.
+
+- `Audio Effects.app` now creates a private global stereo tap, excludes its own
+  process to prevent feedback, attaches the tap to a verified private aggregate
+  input, and uses `mutedWhenTapped` so the unprocessed and processed paths never
+  play simultaneously. Native capture preserves the user's macOS output route.
+- A process-wide registry makes preparation and teardown idempotent across
+  bundled, monitor, daemon, direct CLI, doctor, reload, and signal paths.
+  Pipeline replacement prepares the prospective tap before stopping the
+  working route and retains it during rollback; Stop destroys the render graph,
+  aggregate, and tap in dependency order.
+- The portable default is now `System Audio`. Existing documents carrying the
+  former default loopback value migrate atomically while preserving every
+  other setting. The built-in emergency profile now carries the same neutral
+  ten-band EQ layout as the bundled template.
+- Added `NSAudioCaptureUsageDescription`, a native capture doctor gate, and
+  `--probe-system-audio` for a real two-second read. The build validates native
+  tap creation in both the staged app and mounted DMG.
+- Replaced the README with a complete public installation and architecture
+  guide covering Gatekeeper, System Audio Recording permission, first/repeat
+  runs, privacy, failure recovery, verification, and the strict boundary
+  between end-user installation and contributor tooling.
+- Evidence: 99 Swift tests passed; the full neutral DSP route started and
+  stopped against the native input; repeated source, packaged-app, and
+  mounted-DMG probes all captured nonzero audio and cleaned up their private
+  devices; the rebuilt app seal and DMG integrity both verified.
+
 ## 2026-07-29 — audiofx-m1i
 
 Published the complete current project to the public GitHub repository.

@@ -5,15 +5,16 @@
 # One command, two distributable artifacts. Runs the full test suite, builds the
 # release executable, proves the binary embeds no user-specific paths,
 # generates the application icon from the repository artwork, assembles the
-# "Audio Effects.app" bundle (executable, Info.plist with the microphone usage
+# "Audio Effects.app" bundle (executable, Info.plist with system-audio and optional microphone usage
 # description, SwiftPM resource bundle, bundled default configuration, icon),
 # ad-hoc signs and verifies the bundle, proves the staged app's runtime
-# dependency doctor passes under a clean configuration home, proves the app
-# launches into its waiting state and shuts down cleanly when every configured
-# audio device is absent, packages a compressed .dmg with an /Applications
-# drag-install link, then mounts the image read-only and proves the packaged
-# app's doctor passes from the mounted volume too. The signed .app bundle and
-# DMG are retained under dist/; other intermediates are removed on success.
+# dependency doctor can create and destroy the private native system-audio tap
+# under a clean configuration home, proves the app launches into its waiting
+# state and shuts down cleanly when every configured audio device is absent,
+# packages a compressed .dmg with an /Applications drag-install link, then
+# mounts the image read-only and repeats the native-tap doctor from the packaged
+# app. The signed .app bundle and DMG are retained under dist/; other
+# intermediates are removed on success.
 #
 # The packaged app is self-sufficient at runtime: it resolves its configuration
 # from ~/Library/Application Support/Audio Effects (seeding it from the bundled
@@ -222,7 +223,8 @@ write_info_plist() {
         printf '\t<key>LSApplicationCategoryType</key>\n\t<string>public.app-category.music</string>\n'
         printf '\t<key>LSMinimumSystemVersion</key>\n\t<string>%s</string>\n' "${APP_MIN_SYSTEM}"
         printf '\t<key>NSHighResolutionCapable</key>\n\t<true/>\n'
-        printf '\t<key>NSMicrophoneUsageDescription</key>\n\t<string>Audio Effects processes the system audio stream captured from your selected input device.</string>\n'
+        printf '\t<key>NSAudioCaptureUsageDescription</key>\n\t<string>Audio Effects captures your Mac&apos;s playback so it can apply the processing chain and send the result to your selected speakers or audio interface.</string>\n'
+        printf '\t<key>NSMicrophoneUsageDescription</key>\n\t<string>Audio Effects uses microphone access only when you explicitly configure a physical audio input instead of native System Audio.</string>\n'
         printf '\t<key>NSPrincipalClass</key>\n\t<string>NSApplication</string>\n'
         printf '%s\n' '</dict>'
         printf '%s\n' '</plist>'
@@ -276,6 +278,7 @@ validate_staged_doctor() {
     ((rc == 0)) || fail "Staged-app doctor exited ${rc}; the report is in the log" 10
     printf '%s' "${report}" | grep -q "resource-bundle: located" || fail "Staged-app doctor cannot locate the resource bundle" 10
     printf '%s' "${report}" | grep -q "config: seeded" || fail "Staged-app doctor did not seed the default configuration" 10
+    printf '%s' "${report}" | grep -q "capture: native system-audio tap ready" || fail "Staged-app doctor could not materialize native System Audio capture" 10
     printf '%s' "${report}" | grep -q "launchable: yes" || fail "Staged-app doctor reports the app as not launchable" 10
     [[ -s "${VALIDATE_CONFIG_HOME}/config.toml" ]] || fail "Doctor reported seeding but ${VALIDATE_CONFIG_HOME}/config.toml is missing" 10
     return 0
@@ -367,6 +370,7 @@ validate_dmg() {
     trap - EXIT
     ((rc == 0)) || fail "Mounted-image doctor exited ${rc}; the report is in the log" 13
     printf '%s' "${report}" | grep -q "config: seeded" || fail "Mounted-image doctor did not seed the default configuration from the read-only volume" 13
+    printf '%s' "${report}" | grep -q "capture: native system-audio tap ready" || fail "Mounted-image doctor could not materialize native System Audio capture" 13
     printf '%s' "${report}" | grep -q "launchable: yes" || fail "Mounted-image doctor reports the app as not launchable" 13
     return 0
 }

@@ -59,6 +59,7 @@ final class AudioFXApplicationController {
     var currentConfig: Config { activeConfig }
 
     func start() throws {
+        activeConfig = try AudioFXSystemAudioTapRegistry.prepare(activeConfig)
         let routeRequest = try Self.makeRouteRequest(for: activeConfig, preferredOutputUID: nil)
         let preflight = try AudioPipelineReplacement.preflight(
             updatedConfig: activeConfig,
@@ -330,6 +331,15 @@ final class AudioFXApplicationController {
         guard let existing = pipeline else {
             throw AudioFXApplicationControllerError.notRunning
         }
+        let preparedUpdatedConfig: Config
+        let preparedRouteConfig: Config
+        do {
+            preparedUpdatedConfig = try AudioFXSystemAudioTapRegistry.prepare(updatedConfig)
+            preparedRouteConfig = try AudioFXSystemAudioTapRegistry.prepare(routeConfig)
+        } catch {
+            AudioFXSystemAudioTapRegistry.stopIfUnused(by: activeConfig)
+            throw error
+        }
         replacementInProgress = true
         defer {
             replacementInProgress = false
@@ -345,7 +355,7 @@ final class AudioFXApplicationController {
         let preferredUID: String?
         if let requestedOutputUID {
             preferredUID = requestedOutputUID
-        } else if routeConfig.device.outputDevice.compare(
+        } else if preparedRouteConfig.device.outputDevice.compare(
             activeConfig.device.outputDevice,
             options: [.caseInsensitive, .diacriticInsensitive]
         ) == .orderedSame {
@@ -355,12 +365,18 @@ final class AudioFXApplicationController {
         }
         // Device enumeration and driver capability queries can block while a
         // USB interface wakes. Keep all of that work off AppKit's actor too.
-        let routeRequest = try await Task.detached(priority: .userInitiated) {
-            try Self.makeRouteRequest(
-                for: routeConfig,
-                preferredOutputUID: preferredUID
-            )
-        }.value
+        let routeRequest: AudioPipelineRouteRequest
+        do {
+            routeRequest = try await Task.detached(priority: .userInitiated) {
+                try Self.makeRouteRequest(
+                    for: preparedRouteConfig,
+                    preferredOutputUID: preferredUID
+                )
+            }.value
+        } catch {
+            AudioFXSystemAudioTapRegistry.stopIfUnused(by: activeConfig)
+            throw error
+        }
         let previousConfig = activeConfig
         let persistentWindow = levelsWindow
         let verboseLogging = verbose
@@ -374,7 +390,7 @@ final class AudioFXApplicationController {
                 try AudioPipelineReplacement.transactionallyReplace(
                     activePipeline: existing,
                     activeConfig: previousConfig,
-                    updatedConfig: updatedConfig,
+                    updatedConfig: preparedUpdatedConfig,
                     routeRequest: routeRequest,
                     verbose: verboseLogging,
                     monitor: true,
@@ -387,6 +403,7 @@ final class AudioFXApplicationController {
             existing.resumeMonitoringAfterAbortedReplacement(
                 enabled: persistentWindow?.wantsMeterUpdates ?? false
             )
+            AudioFXSystemAudioTapRegistry.stopIfUnused(by: activeConfig)
             throw error
         }
 
@@ -399,11 +416,13 @@ final class AudioFXApplicationController {
             }
             pipeline = replacement
             activeConfig = runningConfig
+            AudioFXSystemAudioTapRegistry.stopIfUnused(by: runningConfig)
             replacement.setMeteringEnabled(levelsWindow?.wantsMeterUpdates ?? false)
             replacement.setFocusedStage(levelsWindow?.currentFocusedStageID)
         case .rolledBack:
             pipeline = result.pipeline
             if let restored = result.activeConfig { activeConfig = restored }
+            AudioFXSystemAudioTapRegistry.stopIfUnused(by: activeConfig)
             pipeline?.setMeteringEnabled(levelsWindow?.wantsMeterUpdates ?? false)
             pipeline?.setFocusedStage(levelsWindow?.currentFocusedStageID)
             throw AudioFXApplicationControllerError.replacementFailed(
@@ -411,6 +430,7 @@ final class AudioFXApplicationController {
             )
         case .stopped:
             pipeline = nil
+            AudioFXSystemAudioTapRegistry.stop()
             throw AudioFXApplicationControllerError.replacementStopped(
                 result.diagnostic ?? "No pipeline is running"
             )
@@ -525,14 +545,22 @@ final class AudioFXApplicationController {
         guard !isShuttingDown else { return }
         isShuttingDown = true
         let directOutputName = activeConfig.device.outputDevice
+        let usedNativeCapture = AudioFXCaptureInput.isSystemAudio(
+            activeConfig.device.inputDevice
+        )
         pipeline?.stop()
         pipeline = nil
+        AudioFXSystemAudioTapRegistry.stop()
 
-        do {
-            let restored = try DeviceManager.restoreDirectOutput(named: directOutputName)
-            print("[audiofx] Restored direct output to \(restored.name)")
-        } catch {
-            print("[audiofx] Warning: could not restore direct output: \(error.localizedDescription)")
+        if usedNativeCapture {
+            print("[audiofx] Native system-audio capture stopped; the direct output route was unchanged")
+        } else {
+            do {
+                let restored = try DeviceManager.restoreDirectOutput(named: directOutputName)
+                print("[audiofx] Restored direct output to \(restored.name)")
+            } catch {
+                print("[audiofx] Warning: could not restore direct output: \(error.localizedDescription)")
+            }
         }
 
         levelsWindow?.close()

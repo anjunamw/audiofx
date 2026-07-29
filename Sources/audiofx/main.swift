@@ -11,6 +11,7 @@ struct Arguments {
     var uiPreview: Bool = false
     var doctor: Bool = false
     var probeInput: String?
+    var probeSystemAudio: Bool = false
 }
 func parseArguments(tolerateUnknown: Bool) -> Arguments {
     var args = Arguments()
@@ -52,6 +53,8 @@ func parseArguments(tolerateUnknown: Bool) -> Arguments {
             guard i + 1 < argv.count else { failMissingValue("--probe-input") }
             i += 1
             args.probeInput = argv[i]
+        case "--probe-system-audio":
+            args.probeSystemAudio = true
         case "--help", "-h":
             printUsage()
             exit(0)
@@ -84,6 +87,7 @@ func printUsage() {
       --ui-preview            Open the editor without touching any audio device
       --doctor                Print the startup dependency report and exit
       --probe-input <device>  Capture 2 s from an input device, report the peak, exit
+      --probe-system-audio    Materialize and capture 2 s from the native system-audio tap
       --verbose               Print detailed startup and runtime info
       --help, -h              Show this help message
     Effect names for --list-params:
@@ -149,6 +153,7 @@ func installSignalHandlers() {
             print("\n[audiofx] Received signal \(sig), shutting down...")
             activeWatcher?.stop()
             activePipeline?.stop()
+            AudioFXSystemAudioTapRegistry.stop()
             exit(0)
         }
         source.resume()
@@ -183,6 +188,24 @@ TrueMultibandCompressorAudioUnit.register()
 // --doctor
 if arguments.doctor {
     exit(AudioFXStartupDoctor.run())
+}
+// --probe-system-audio
+if arguments.probeSystemAudio {
+    do {
+        let tap = try AudioFXSystemAudioTap.create()
+        let result = AudioFXInputProbe.run(
+            deviceName: AudioFXSystemAudioTap.aggregateDeviceName
+        )
+        tap.stop()
+        exit(result)
+    } catch {
+        var stderr = FileHandle.standardError
+        print(
+            "System-audio probe setup failed: \(error.localizedDescription)",
+            to: &stderr
+        )
+        exit(1)
+    }
 }
 // --probe-input <device>
 if let probeDevice = arguments.probeInput {
@@ -271,7 +294,8 @@ if bundledLaunch, arguments.configPath == nil,
 let configPath = resolveConfigPath(arguments.configPath)
 nonisolated(unsafe) var currentConfig: Config
 do {
-    currentConfig = try TOMLParser.parse(contentsOf: configPath)
+    let parsed = try TOMLParser.parse(contentsOf: configPath)
+    currentConfig = AudioFXCaptureInput.normalizedConfig(parsed).config
 } catch {
     var stderr = FileHandle.standardError
     print("Error loading config: \(error.localizedDescription)", to: &stderr)
@@ -293,6 +317,13 @@ if arguments.uiPreview {
         configurationURL: URL(fileURLWithPath: configPath).standardizedFileURL
     )
 }
+do {
+    currentConfig = try AudioFXSystemAudioTapRegistry.prepare(currentConfig)
+} catch {
+    var stderr = FileHandle.standardError
+    print("Error preparing audio capture: \(error.localizedDescription)", to: &stderr)
+    exit(1)
+}
 installSignalHandlers()
 if !arguments.daemon {
     do {
@@ -311,6 +342,7 @@ if !arguments.daemon {
             try pipeline.start()
         }
     } catch {
+        AudioFXSystemAudioTapRegistry.stop()
         var stderr = FileHandle.standardError
         print("Error starting audio pipeline: \(error.localizedDescription)", to: &stderr)
         exit(1)
@@ -337,12 +369,14 @@ sighupSource.setEventHandler {
         do {
             // Parse first so a malformed edit leaves the working watcher and
             // route untouched. A new watcher owns the rebuilt pipeline.
-            let newConfig = try TOMLParser.parse(contentsOf: configPath)
+            let parsed = try TOMLParser.parse(contentsOf: configPath)
+            let newConfig = try AudioFXSystemAudioTapRegistry.prepare(parsed)
             activeWatcher?.stop()
             let newWatcher = DeviceWatcher(config: newConfig, verbose: arguments.verbose)
             activeWatcher = newWatcher
             currentConfig = newConfig
             newWatcher.start()
+            AudioFXSystemAudioTapRegistry.stopIfUnused(by: newConfig)
             print("[audiofx] Daemon config reloaded successfully")
         } catch {
             var stderr = FileHandle.standardError
@@ -351,16 +385,22 @@ sighupSource.setEventHandler {
         return
     }
 
-    // Stop current pipeline
-    activePipeline?.stop()
-    activePipeline = nil
+    var stoppedExistingPipeline = false
     // Re-parse config
     do {
-        let newConfig = try TOMLParser.parse(contentsOf: configPath)
+        // Prepare a prospective native tap before stopping the known-good
+        // route. A malformed config or failed prerequisite leaves playback
+        // untouched.
+        let parsed = try TOMLParser.parse(contentsOf: configPath)
+        let newConfig = try AudioFXSystemAudioTapRegistry.prepare(parsed)
+        activePipeline?.stop()
+        activePipeline = nil
+        stoppedExistingPipeline = true
         let newPipeline = AudioPipeline(config: newConfig, verbose: arguments.verbose, monitor: arguments.monitor)
         try newPipeline.start()
         activePipeline = newPipeline
         currentConfig = newConfig
+        AudioFXSystemAudioTapRegistry.stopIfUnused(by: newConfig)
         print("[audiofx] Config reloaded successfully")
         if !arguments.monitor {
             print("[audiofx] Running — routing '\(newConfig.device.inputDevice)' → '\(newConfig.device.outputDevice)' @ \(newConfig.device.sampleRate) Hz")
@@ -368,13 +408,19 @@ sighupSource.setEventHandler {
     } catch {
         var stderr = FileHandle.standardError
         print("[audiofx] Error reloading config: \(error.localizedDescription)", to: &stderr)
+        guard stoppedExistingPipeline else {
+            print("[audiofx] Previous config remains active")
+            return
+        }
         // Attempt to restart with previous config
         do {
+            currentConfig = try AudioFXSystemAudioTapRegistry.prepare(currentConfig)
             let fallback = AudioPipeline(config: currentConfig, verbose: arguments.verbose, monitor: arguments.monitor)
             try fallback.start()
             activePipeline = fallback
             print("[audiofx] Reverted to previous config")
         } catch {
+            AudioFXSystemAudioTapRegistry.stop()
             print("[audiofx] FATAL: Could not restart with previous config: \(error.localizedDescription)", to: &stderr)
             exit(1)
         }

@@ -3,18 +3,17 @@
 # ffx — audiofx DSP Controller
 # ==============================================================================
 # Self-installing controller for the audiofx system-wide audio DSP pipeline.
-# Routes system audio through a virtual capture device into the audiofx engine
-# and out to a physical output device:  bridge -> audiofx -> output.
+# Captures system audio through the native Core Audio process-tap API, sends it
+# through the audiofx engine, and plays the result on a physical output device.
 #
-# On every run it self-heals its environment: installs Homebrew if absent,
-# installs the Xcode Command Line Tools if the Swift toolchain is missing,
-# installs the SwitchAudioSource and jq CLIs, installs the BlackHole virtual
-# audio driver, and (re)builds the audiofx release binary whenever sources or
-# the package manifest are newer than the existing build.
+# The source controller repairs the Swift build toolchain when necessary and
+# rebuilds the release binary whenever sources or the package manifest change.
+# Homebrew audio-routing tools are needed only for debug commands, an optional
+# microphone override, or an explicitly configured legacy loopback device.
 #
-# Side effects: switches the active macOS input/output audio devices, installs
-# Homebrew packages and a cask, may trigger a Command Line Tools install, spawns
-# and kills a background audiofx daemon, writes a PID/log file beside the script,
+# Side effects: may trigger a Command Line Tools install for source builds,
+# spawns and kills a background audiofx daemon, writes a PID/log file beside the
+# script, and changes the default input only when FFX_MIC_DEVICE is configured.
 # An optional `eq-svg` command renders a static EQ response into EQs/; the
 # persistent app's interactive EQ view replaces the old per-invocation render.
 #
@@ -36,8 +35,9 @@
 #                       Tools reinstall recovery path (off by default).
 #
 # DEPENDENCIES:
-#   External: bash 4+, swift (Xcode CLT), SwitchAudioSource, jq, brew, awk,
-#             curl, date, find. Missing dependencies are installed automatically.
+#   Source workflow: bash, swift (Xcode CLT), awk, date, find.
+#   The distributed Audio Effects.app carries its compiled runtime and needs
+#   none of these developer tools.
 # ==============================================================================
 set -Eeuo pipefail
 export PATH="/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/local/sbin:${PATH}"
@@ -128,6 +128,13 @@ config_value() {
         }
     ' "${AUDIOFX_CONFIG}"
     return 0
+}
+
+uses_native_capture() {
+    local capture
+    capture="$(config_value device input)"
+    capture="$(printf '%s' "${capture}" | tr '[:upper:]' '[:lower:]')"
+    [[ "${capture}" == "system audio" ]]
 }
 
 # ---------- Dependency self-install ----------
@@ -395,10 +402,20 @@ audiofx_stop() {
 # ---------- Commands ----------
 
 cmd_start() {
-    ensure_blackhole
     local bridge bridge_id mic_id
     bridge="$(config_value device input)"
-    [[ -n "${bridge}" ]] || bridge="BlackHole 2ch"
+    [[ -n "${bridge}" ]] || bridge="System Audio"
+    if uses_native_capture; then
+        if [[ -n "${MIC_DEVICE}" ]]; then
+            ensure_tools
+            mic_id="$(get_device_id "${MIC_DEVICE}" input)"
+            [[ -n "${mic_id}" ]] && switch_device "${mic_id}" input
+        fi
+        audiofx_start
+        print_status
+        return 0
+    fi
+    ensure_blackhole
     bridge_id="$(get_device_id "${bridge}" output)"
     [[ -n "${bridge_id}" ]] || die "${bridge} not found among output devices" 3
     switch_device "${bridge_id}" output
@@ -413,8 +430,10 @@ cmd_start() {
 
 cmd_stop() {
     audiofx_stop
-    ensure_tools
-    restore_output
+    if ! uses_native_capture; then
+        ensure_tools
+        restore_output
+    fi
     print_status
     return 0
 }
@@ -458,10 +477,14 @@ cmd_debug() {
 }
 
 print_status() {
-    ensure_tools
     local in_name out_name
-    in_name="$(get_current input)"
-    out_name="$(get_current output)"
+    if command -v SwitchAudioSource >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
+        in_name="$(get_current input)"
+        out_name="$(get_current output)"
+    else
+        in_name="unchanged (native System Audio capture)"
+        out_name="$(config_value device output)"
+    fi
     printf '%sCurrent:%s\n' "${FG_C}" "${RST}"
     printf '  Input:  %s%s%s\n' "${FG_R}" "${in_name}" "${RST}"
     printf '  Output: %s%s%s\n' "${FG_Y}" "${out_name}" "${RST}"

@@ -74,3 +74,4 @@ dist/*
 build/
 target/
 .work/
+.shakedown/

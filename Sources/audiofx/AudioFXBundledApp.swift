@@ -88,7 +88,7 @@ enum AudioFXBundledConfigStore {
     static func builtinFallbackConfig() -> Config {
         Config(
             device: Config.DeviceConfig(
-                inputDevice: "BlackHole 2ch",
+                inputDevice: AudioFXCaptureInput.systemAudio,
                 outputDevice: "MacBook Pro Speakers",
                 sampleRate: 48_000,
                 bitDepth: 32,
@@ -97,7 +97,16 @@ enum AudioFXBundledConfigStore {
                 peakHoldMs: 1_500
             ),
             preamp: Config.PreampConfig(gainDB: 0),
-            eqBands: [],
+            eqBands: [
+                31.25, 62.5, 125, 250, 500, 1_000, 2_000, 4_000, 8_000, 16_000,
+            ].map {
+                Config.EQBand(
+                    frequency: $0,
+                    gainDB: 0,
+                    bandwidth: 1,
+                    filterType: "parametric"
+                )
+            },
             effects: [:],
             effectOrder: ["preamp", "eq"]
         )
@@ -137,8 +146,28 @@ enum AudioFXBundledConfigStore {
         }
 
         do {
-            let config = try TOMLParser.parse(contentsOf: url.path)
-            return AudioFXBundledConfigResolution(config: config, url: url, source: source, notes: notes)
+            let parsed = try TOMLParser.parse(contentsOf: url.path)
+            let normalization = AudioFXCaptureInput.normalizedConfig(parsed)
+            if normalization.migratedLegacyDefault {
+                notes.append(
+                    "Migrated the legacy loopback input to the built-in native System Audio capture route."
+                )
+                do {
+                    var document = try ConfigurationDocument.open(url: url)
+                    try document.save(normalization.config)
+                    notes.append("Saved the portable System Audio route to \(url.path).")
+                } catch {
+                    notes.append(
+                        "Could not persist the portable capture migration (\(error.localizedDescription)); it remains active for this launch."
+                    )
+                }
+            }
+            return AudioFXBundledConfigResolution(
+                config: normalization.config,
+                url: url,
+                source: source,
+                notes: notes
+            )
         } catch {
             notes.append(
                 "Configuration at \(url.path) failed to parse (\(error.localizedDescription)); running with built-in defaults until it is fixed."
@@ -411,31 +440,60 @@ enum AudioFXStartupDoctor {
             let resolution = AudioFXBundledConfigStore.resolve(environment: environment)
             lines.append("config: \(resolution.source.rawValue) \(resolution.url.path)")
             lines.append(contentsOf: resolution.notes.map { "config-note: \($0)" })
+            let checkedConfig: Config
+            if AudioFXCaptureInput.isSystemAudio(resolution.config.device.inputDevice) {
+                do {
+                    checkedConfig = try AudioFXSystemAudioTapRegistry.prepare(resolution.config)
+                    if let deviceID = AudioFXSystemAudioTapRegistry.activeAggregateDeviceID {
+                        lines.append(
+                            "capture: native system-audio tap ready (private device \(deviceID))"
+                        )
+                    } else {
+                        lines.append("capture: native system-audio tap FAILED to publish its input device")
+                        launchable = false
+                    }
+                } catch {
+                    checkedConfig = resolution.config
+                    lines.append(
+                        "capture: native system-audio tap FAILED (\(error.localizedDescription))"
+                    )
+                    launchable = false
+                }
+            } else {
+                checkedConfig = resolution.config
+            }
 
             let snapshot = AudioFXRoutePlanner.liveSnapshot(
-                sampleRateHint: resolution.config.device.sampleRate
+                sampleRateHint: checkedConfig.device.sampleRate
             )
             lines.append("devices: \(snapshot.devices.count) present, \(snapshot.outputs.count) outputs")
-            switch AudioFXRoutePlanner.plan(config: resolution.config, snapshot: snapshot) {
+            switch AudioFXRoutePlanner.plan(config: checkedConfig, snapshot: snapshot) {
             case .configuredRoute:
                 lines.append(
-                    "route: configured '\(resolution.config.device.inputDevice)' -> '\(resolution.config.device.outputDevice)'"
+                    "route: configured '\(checkedConfig.device.inputDevice)' -> '\(checkedConfig.device.outputDevice)'"
                 )
             case .fallbackRoute(let outputName, let sampleRate, let bitDepth, _):
                 lines.append(
-                    "route: fallback '\(resolution.config.device.inputDevice)' -> '\(outputName)' at \(Int(sampleRate)) Hz / \(bitDepth)-bit"
+                    "route: fallback '\(checkedConfig.device.inputDevice)' -> '\(outputName)' at \(Int(sampleRate)) Hz / \(bitDepth)-bit"
                 )
             case .waiting(let reason):
                 lines.append("route: waiting — \(reason)")
             }
-            if let micName = resolution.config.device.micDevice {
+            if let micName = checkedConfig.device.micDevice {
                 if let microphone = DeviceManager.findInputDevice(named: micName) {
                     lines.append("mic-device: '\(microphone.name)' present")
                 } else {
                     lines.append("mic-device: '\(micName)' absent (system input stays unchanged)")
                 }
             }
-            lines.append("record-permission: \(recordPermissionLabel())")
+            if AudioFXCaptureInput.isSystemAudio(checkedConfig.device.inputDevice) {
+                lines.append(
+                    "capture-permission: managed by macOS on first native system-audio read"
+                )
+            } else {
+                lines.append("record-permission: \(recordPermissionLabel())")
+            }
+            AudioFXSystemAudioTapRegistry.stop()
         } else {
             lines.append("config: command-line mode reads --config or config.toml beside the binary")
         }
@@ -480,6 +538,10 @@ final class AudioFXBundledAppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    func applicationWillTerminate(_ notification: Notification) {
+        AudioFXSystemAudioTapRegistry.stop()
+    }
+
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
         true
     }
@@ -497,6 +559,8 @@ final class AudioFXBundledAppDelegate: NSObject, NSApplicationDelegate {
 final class AudioFXBundledAppSession {
     static let permissionDeniedReason =
         "Audio-input permission is denied. Enable it for Audio Effects in System Settings > Privacy & Security > Microphone, then relaunch."
+    static let systemAudioFailurePrefix =
+        "Native system-audio capture could not start. Allow Audio Effects in System Settings > Privacy & Security > Screen & System Audio Recording, then relaunch if macOS requests it."
 
     private let verbose: Bool
     private var resolution: AudioFXBundledConfigResolution
@@ -523,12 +587,30 @@ final class AudioFXBundledAppSession {
     /// triggers the TCC microphone prompt, it just waits.
     func evaluate() {
         guard controller == nil else { return }
+        do {
+            let preparedConfig = try AudioFXSystemAudioTapRegistry.prepare(resolution.config)
+            if preparedConfig != resolution.config {
+                resolution = AudioFXBundledConfigResolution(
+                    config: preparedConfig,
+                    url: resolution.url,
+                    source: resolution.source,
+                    notes: resolution.notes
+                )
+            }
+        } catch {
+            enterWaiting(reason: "\(Self.systemAudioFailurePrefix) \(error.localizedDescription)")
+            return
+        }
         let snapshot = AudioFXRoutePlanner.liveSnapshot(
             sampleRateHint: resolution.config.device.sampleRate
         )
         let plan = AudioFXRoutePlanner.plan(config: resolution.config, snapshot: snapshot)
         if case .waiting(let reason) = plan {
             enterWaiting(reason: reason)
+            return
+        }
+        if AudioFXCaptureInput.isSystemAudio(resolution.config.device.inputDevice) {
+            activate(with: plan)
             return
         }
         switch AVAudioApplication.shared.recordPermission {
@@ -558,13 +640,9 @@ final class AudioFXBundledAppSession {
     private func activate(with plan: AudioFXRoutePlan) {
         guard controller == nil else { return }
         let effectiveConfig = AudioFXRoutePlanner.applying(plan, to: resolution.config)
-        // ffx-start order, which switches the route while the loopback is
-        // idle and lets the engine reconfigure underneath the established
-        // system stream: default output first, engine second. The reverse
-        // order (engine transactions on the loopback, then the default flip)
-        // leaves coreaudiod's default-output stream silently wedged — the
-        // property reads back correctly while no client audio reaches the
-        // capture device.
+        // Legacy external capture devices need the system output routed into
+        // them before the engine starts. Native System Audio uses a process tap
+        // and deliberately leaves the user's direct output selection alone.
         let previousDefaultOutput = DeviceManager.getDefaultOutputDevice()
         let routeNotes = applySystemRoute(for: effectiveConfig)
         let candidate = AudioFXApplicationController(
@@ -594,7 +672,8 @@ final class AudioFXBundledAppSession {
         } catch {
             controller = nil
             activeApplicationController = nil
-            if let previousDefaultOutput {
+            if !AudioFXCaptureInput.isSystemAudio(effectiveConfig.device.inputDevice),
+               let previousDefaultOutput {
                 DeviceManager.setDefaultOutputDeviceBestEffort(previousDefaultOutput)
             }
             enterWaiting(
@@ -663,7 +742,10 @@ final class AudioFXBundledAppSession {
                 configurationURL: resolution.source == .builtin ? nil : resolution.url,
                 editorInteractionMode: .preview,
                 onClose: {
-                    DispatchQueue.main.async { exit(0) }
+                    DispatchQueue.main.async {
+                        AudioFXSystemAudioTapRegistry.stop()
+                        exit(0)
+                    }
                 }
             )
             waitingWindow = window
@@ -678,20 +760,22 @@ final class AudioFXBundledAppSession {
         waitingWindow = nil
     }
 
-    /// Applies the macOS system route that `ffx start` performs externally,
-    /// in the same pre-engine order: the default output switches into the
-    /// capture device so system audio flows through the pipeline, and the
-    /// optional `[device] mic` value pins the default input. Notes are
-    /// returned for the status bar once the controller window exists; a
-    /// refused write degrades the route, never the launch. The explicit Stop
-    /// action restores the direct output through the existing controller path.
+    /// Applies only the route changes the configured capture mode needs.
+    /// Native System Audio is already a private input source and never replaces
+    /// the user's system output. An explicitly configured external loopback
+    /// retains the legacy routing behavior. The optional `[device] mic` value
+    /// pins the default input independently.
     private func applySystemRoute(for config: Config) -> [(String, Bool)] {
         var notes: [(String, Bool)] = []
         func record(_ message: String, isError: Bool = false) {
             print("[audiofx] \(message)")
             notes.append((message, isError))
         }
-        if let capture = DeviceManager.findDevice(name: config.device.inputDevice) {
+        if AudioFXCaptureInput.isSystemAudio(config.device.inputDevice) {
+            record(
+                "Native System Audio capture is active; no virtual driver was installed and the direct output route was preserved."
+            )
+        } else if let capture = DeviceManager.findDevice(name: config.device.inputDevice) {
             do {
                 try DeviceManager.setDefaultOutputDevice(capture)
                 record("System output routed into '\(config.device.inputDevice)'.")

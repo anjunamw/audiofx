@@ -229,7 +229,7 @@ struct AudioFXBundledConfigStoreTests {
         defer { try? FileManager.default.removeItem(at: scratch) }
         let source = """
         [device]
-        input = "BlackHole 2ch"
+        input = "System Audio"
         output = "Test DAC"
         sample_rate = 96000
         [preamp]
@@ -284,12 +284,60 @@ struct AudioFXBundledConfigStoreTests {
     @Test
     func testBuiltinFallbackConfigMatchesTheShippedDeviceContract() {
         let config = AudioFXBundledConfigStore.builtinFallbackConfig()
-        #expect(config.device.inputDevice == "BlackHole 2ch")
+        #expect(config.device.inputDevice == AudioFXCaptureInput.systemAudio)
         #expect(config.device.outputDevice == "MacBook Pro Speakers")
         #expect(config.device.sampleRate == 48_000)
         #expect(config.device.bitDepth == 32)
         #expect(config.device.bufferSize == 512)
         #expect(config.device.micDevice == nil)
+        #expect(config.eqBands.count == 10)
+        #expect(config.eqBands.allSatisfy { $0.gainDB == 0 })
+    }
+
+    @Test
+    func testLegacyDefaultIsMigratedAndPersistedWithoutChangingOtherSettings() throws {
+        let scratch = try makeScratchDirectory()
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        let url = scratch.appendingPathComponent(AudioFXBundledConfigStore.configFileName)
+        let source = """
+        [device]
+        input = "BlackHole 2ch"
+        output = "Test DAC"
+        sample_rate = 96000
+        [preamp]
+        gain_db = -3
+        """
+        try source.write(to: url, atomically: true, encoding: .utf8)
+
+        let resolution = AudioFXBundledConfigStore.resolve(
+            environment: [AudioFXBundledConfigStore.directoryOverrideVariable: scratch.path]
+        )
+
+        #expect(resolution.config.device.inputDevice == AudioFXCaptureInput.systemAudio)
+        #expect(resolution.config.device.outputDevice == "Test DAC")
+        #expect(resolution.config.device.sampleRate == 96_000)
+        #expect(resolution.config.preamp.gainDB == -3)
+        #expect(resolution.notes.contains { $0.contains("Migrated") })
+        #expect(try TOMLParser.parse(contentsOf: url.path).device.inputDevice == "System Audio")
+    }
+}
+
+@Suite("Native system-audio capture token")
+struct AudioFXCaptureInputTests {
+    @Test
+    func testSystemAudioMatchingIsPortableAndCaseInsensitive() {
+        #expect(AudioFXCaptureInput.isSystemAudio("System Audio"))
+        #expect(AudioFXCaptureInput.isSystemAudio("  system audio  "))
+        #expect(!AudioFXCaptureInput.isSystemAudio("USB Interface"))
+    }
+
+    @Test
+    func testNormalizationLeavesExplicitPhysicalInputsUntouched() {
+        var config = AudioFXBundledConfigStore.builtinFallbackConfig()
+        config.device.inputDevice = "USB Interface"
+        let result = AudioFXCaptureInput.normalizedConfig(config)
+        #expect(result.config == config)
+        #expect(!result.migratedLegacyDefault)
     }
 }
 
