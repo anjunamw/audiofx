@@ -1,0 +1,76 @@
+# ---- Swift Package Manager build artifacts ----
+.build/
+.swiftpm/
+DerivedData/
+*.o
+*.swiftmodule
+
+# ---- audiofx runtime state (generated beside the script) ----
+.audiofx.pid
+.audiofx.ready
+.audiofx.log
+.build_check.log
+
+# ---- Generated EQ response plots ----
+EQs/*.svg
+EQs/.render.err
+
+# ---- macOS ----
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon?
+
+# ---- Editors / misc ----
+*.swp
+*~
+.idea/
+.claude/settings.local.json
+
+# ---- Host-local hardware profiles ----
+*.local.toml
+*.toml.txt
+
+# ---- Internal issue tracker (not for public distribution) ----
+.beads/
+.errors
+.utilities
+.env
+.env.*
+!.env.example
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+*.swo
+.fuse_hidden*
+.directory
+.Trash-*
+.nfs*
+.vscode/
+*.sublime-project
+*.sublime-workspace
+*.iws
+*.ipr
+.project
+.classpath
+.settings/
+nbproject/
+.netbeans/
+logs/
+*.log
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+node_modules/
+# Release builds are intentionally published for direct download.
+dist/*
+!dist/*.dmg
+!dist/*.app/
+!dist/*.app/**
+build/
+target/
+.work/

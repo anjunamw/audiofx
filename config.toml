@@ -1,0 +1,209 @@
+# Portable, neutral starter configuration.
+#
+# Set `output` to the exact name reported by `./ffx.sh debug` or
+# `.build/release/audiofx --list-devices`. Add `mic` only when you want
+# audiofx to pin the macOS default input while the pipeline is running.
+
+[device]
+input = "BlackHole 2ch"
+output = "MacBook Pro Speakers"
+sample_rate = 48000
+bit_depth = 32
+buffer_size = 512
+monitor_rate = 0.1
+peak_hold_ms = 1500
+
+[preamp]
+gain_db = 0.0
+
+[order]
+1 = "high_pass"
+2 = "low_pass"
+3 = "preamp"
+4 = "bass_mono"
+5 = "eq"
+6 = "true_multiband_compressor"
+7 = "multiband_compressor"
+8 = "dynamics_processor"
+9 = "reverb"
+10 = "peak_limiter"
+11 = "auto_gain"
+
+# A neutral ten-band starting layout. Every band is present and editable, but
+# no band boosts or cuts the signal.
+
+[[eq.band]]
+type = "parametric"
+frequency = 31.25
+gain_db = 0.0
+bandwidth = 1.0
+
+[[eq.band]]
+type = "parametric"
+frequency = 62.5
+gain_db = 0.0
+bandwidth = 1.0
+
+[[eq.band]]
+type = "parametric"
+frequency = 125.0
+gain_db = 0.0
+bandwidth = 1.0
+
+[[eq.band]]
+type = "parametric"
+frequency = 250.0
+gain_db = 0.0
+bandwidth = 1.0
+
+[[eq.band]]
+type = "parametric"
+frequency = 500.0
+gain_db = 0.0
+bandwidth = 1.0
+
+[[eq.band]]
+type = "parametric"
+frequency = 1000.0
+gain_db = 0.0
+bandwidth = 1.0
+
+[[eq.band]]
+type = "parametric"
+frequency = 2000.0
+gain_db = 0.0
+bandwidth = 1.0
+
+[[eq.band]]
+type = "parametric"
+frequency = 4000.0
+gain_db = 0.0
+bandwidth = 1.0
+
+[[eq.band]]
+type = "parametric"
+frequency = 8000.0
+gain_db = 0.0
+bandwidth = 1.0
+
+[[eq.band]]
+type = "parametric"
+frequency = 16000.0
+gain_db = 0.0
+bandwidth = 1.0
+
+[effects.high_pass]
+enabled = false
+cutoff_frequency = 20.0
+resonance = 0.0
+
+[effects.low_pass]
+enabled = false
+cutoff_frequency = 20000.0
+resonance = 0.0
+
+[effects.bass_mono]
+enabled = false
+cutoff_frequency = 80.0
+
+# Ratio 1:1, zero makeup, and zero output gain are transparent if this custom
+# compressor is enabled later.
+[effects.true_multiband_compressor]
+enabled = false
+crossover_1 = 120.0
+crossover_2 = 900.0
+crossover_3 = 4000.0
+threshold_1 = 0.0
+ratio_1 = 1.0
+attack_1 = 0.02
+release_1 = 0.2
+makeup_1 = 0.0
+threshold_2 = 0.0
+ratio_2 = 1.0
+attack_2 = 0.01
+release_2 = 0.12
+makeup_2 = 0.0
+threshold_3 = 0.0
+ratio_3 = 1.0
+attack_3 = 0.005
+release_3 = 0.08
+makeup_3 = 0.0
+threshold_4 = 0.0
+ratio_4 = 1.0
+attack_4 = 0.002
+release_4 = 0.06
+makeup_4 = 0.0
+knee = 6.0
+output_gain = 0.0
+
+# Apple's multiband unit is disabled because its crossover has measurable
+# insertion loss even at otherwise neutral settings. The crossover bands are
+# still populated as an editable example.
+[effects.multiband_compressor]
+enabled = false
+pre-gain = 0.0
+post-gain = 0.0
+attack_time = 0.02
+release_time = 0.1
+crossover_1 = 120.0
+crossover_2 = 900.0
+crossover_3 = 4000.0
+threshold_1 = 0.0
+headroom_1 = 40.0
+eq_1 = 0.0
+threshold_2 = 0.0
+headroom_2 = 40.0
+eq_2 = 0.0
+threshold_3 = 0.0
+headroom_3 = 40.0
+eq_3 = 0.0
+threshold_4 = 0.0
+headroom_4 = 40.0
+eq_4 = 0.0
+
+[effects.dynamics_processor]
+enabled = false
+compression_threshold = 0.0
+headroom = 40.0
+expansion_ratio = 1.0
+expansion_threshold = -120.0
+attack_time = 0.03
+release_time = 0.1
+master_gain = 0.0
+
+[effects.reverb]
+enabled = false
+dry_wet_mix = 5.0
+small_large_mix = 35.0
+pre-delay = 0.0149
+modulation_rate = 1.2304
+modulation_depth = 0.4
+small_size = 0.0147
+small_density = 0.655
+small_hifreq_absorption = 0.75
+small_delay_range = 0.3956
+large_size = 0.0614
+large_delay = 0.001
+large_density = 0.68
+large_delay_range = 0.585
+large_hifreq_absorption = 0.6405
+filter_frequency = 1500.0
+filter_bandwidth = 3.0
+filter_gain = 0.0
+
+# The limiter is the only dynamics stage enabled in the starter profile. With
+# zero pre-gain it only catches full-scale overs.
+[effects.peak_limiter]
+enabled = true
+attack_time = 0.002
+release_time = 0.005
+pre-gain = 0.0
+
+[effects.auto_gain]
+enabled = false
+target_db = -16.0
+max_gain_db = 0.0
+gate_db = -55.0
+up_db_per_s = 1.5
+down_db_per_s = 60.0
+guard_ceiling_db = -1.0
