@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<module type="JAVA_MODULE" version="4">
+  <component name="NewModuleRootManager" inherit-compiler-output="true">
+    <exclude-output />
+    <content url="file://$MODULE_DIR$/macos">
+      <sourceFolder url="file://$MODULE_DIR$/macos/Sources" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/macos/Tests" isTestSource="true" />
+      <excludeFolder url="file://$MODULE_DIR$/macos/.build" />
+      <excludeFolder url="file://$MODULE_DIR$/macos/.swiftpm" />
+      <excludeFolder url="file://$MODULE_DIR$/macos/.work" />
+      <excludeFolder url="file://$MODULE_DIR$/macos/.build_validation" />
+      <excludeFolder url="file://$MODULE_DIR$/macos/logs" />
+    </content>
+    <orderEntry type="sourceFolder" forTests="false" />
+  </component>
+</module>

@@ -24,8 +24,10 @@ Icon?
 # ---- Editors / misc ----
 *.swp
 *~
-.idea/
-.claude/settings.local.json
+.claude/
+.codex/
+.agents/
+.prowess*
 
 # ---- Host-local hardware profiles ----
 *.local.toml
@@ -75,3 +77,36 @@ build/
 target/
 .work/
 .shakedown/
+.build_validation/
+commit_and_push*.sh
+*.[mM][dD]
+*.markdown
+!/README.md
+!/CHANGELOG.md
+!/config_README.md
+/*.toml
+!/config.toml
+*.pem
+*.key
+*.p12
+*.pfx
+.idea/material_theme_project_new.xml
+.idea/shelf/
+.idea/workspace.xml
+.idea/httpRequests/
+.idea/queries/
+.idea/dataSources/
+.idea/dataSources.local.xml
+.idea/dataSources.xml
+.idea/usage.statistics.xml
+.idea/tasks.xml
+.idea/dictionaries/
+.idea/contentModel.xml
+.idea/aws.xml
+.idea/.name
+.idea/jsLibraryMappings.xml
+.idea/material_theme_project_new.xml
+.idea/copilot.data.migration.agent.xml
+.idea/deployment.xml
+.idea/webServers.xml
+.idea/remote-targets.xml

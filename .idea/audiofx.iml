@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<module type="JAVA_MODULE" version="4">
+  <component name="NewModuleRootManager" inherit-compiler-output="true">
+    <exclude-output />
+    <content url="file://$PROJECT_DIR$">
+      <excludeFolder url="file://$PROJECT_DIR$/macos" />
+      <excludeFolder url="file://$PROJECT_DIR$/raspbian" />
+      <excludeFolder url="file://$PROJECT_DIR$/.git" />
+      <excludeFolder url="file://$PROJECT_DIR$/dist" />
+      <excludeFolder url="file://$PROJECT_DIR$/logs" />
+      <excludePattern pattern=".build" />
+      <excludePattern pattern=".work" />
+      <excludePattern pattern=".build_validation" />
+    </content>
+    <orderEntry type="sourceFolder" forTests="false" />
+  </component>
+</module>

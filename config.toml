@@ -1,211 +1,294 @@
-# Portable, neutral starter configuration.
-#
-# `System Audio` is materialized by the app as a private native Core Audio tap;
-# it is not a driver or other prerequisite. Set `output` to the exact name
-# reported by `./ffx.sh debug` or `.build/release/audiofx --list-devices`. Add
-# `mic` only when you want audiofx to pin the macOS default input while the
-# pipeline is running.
-
 [device]
-input = "System Audio"
-output = "MacBook Pro Speakers"
-sample_rate = 48000
+input = "BlackHole 2ch"
+output = "LOXJIE AUDIO"
+mic = "Shure MVX2U"
+sample_rate = 384000
 bit_depth = 32
 buffer_size = 512
-monitor_rate = 0.1
+monitor_rate = 0.008333333333333333
 peak_hold_ms = 1500
 
 [preamp]
-gain_db = 0.0
+gain_db = -5.150781306505692
+
+[ui]
+columns = 5
+accent_coral = "#ff1b00"
+accent_yellow = "#feda00"
+accent_teal = "#00b700"
+accent_charcoal = "#263238"
+accent_off_white = "#fafafa"
+multiband_meter_low = "#2979ff"
+multiband_meter_mid = "#00e5ff"
+multiband_meter_high = "#ff5252"
+xy_gain = 1
+xy_decay = 0.8
+xy_beam = 0.5
+xy_intensity = 0.5
+xy_samples = 8192
+xy_connect = true
+spectrum_decay_db = 5.80891323468543
+spectrum_peak_decay_db = 0.37126250000000005
+xy_trail_color = "#00ffe1"
+xy_beam_color = "#ff00fd"
+vfd_bar_color = "#7cffc8"
+vfd_peak_color = "#fd5d28"
+vfd_bars = 64
+xy_beam_fade = 0.01086697129557788
+xy_auto_gain = true
 
 [order]
-1 = "high_pass"
-2 = "low_pass"
-3 = "preamp"
-4 = "bass_mono"
+1 = "stereo_width"
+2 = "auto_gain"
+3 = "true_multiband_compressor"
+4 = "preamp"
 5 = "eq"
-6 = "true_multiband_compressor"
-7 = "multiband_compressor"
-8 = "dynamics_processor"
-9 = "reverb"
-10 = "peak_limiter"
-11 = "auto_gain"
-
-# A neutral ten-band starting layout. Every band is present and editable, but
-# no band boosts or cuts the signal.
-
-[[eq.band]]
-type = "parametric"
-frequency = 31.25
-gain_db = 0.0
-bandwidth = 1.0
-
-[[eq.band]]
-type = "parametric"
-frequency = 62.5
-gain_db = 0.0
-bandwidth = 1.0
-
-[[eq.band]]
-type = "parametric"
-frequency = 125.0
-gain_db = 0.0
-bandwidth = 1.0
-
-[[eq.band]]
-type = "parametric"
-frequency = 250.0
-gain_db = 0.0
-bandwidth = 1.0
-
-[[eq.band]]
-type = "parametric"
-frequency = 500.0
-gain_db = 0.0
-bandwidth = 1.0
-
-[[eq.band]]
-type = "parametric"
-frequency = 1000.0
-gain_db = 0.0
-bandwidth = 1.0
-
-[[eq.band]]
-type = "parametric"
-frequency = 2000.0
-gain_db = 0.0
-bandwidth = 1.0
-
-[[eq.band]]
-type = "parametric"
-frequency = 4000.0
-gain_db = 0.0
-bandwidth = 1.0
-
-[[eq.band]]
-type = "parametric"
-frequency = 8000.0
-gain_db = 0.0
-bandwidth = 1.0
-
-[[eq.band]]
-type = "parametric"
-frequency = 16000.0
-gain_db = 0.0
-bandwidth = 1.0
-
-[effects.high_pass]
-enabled = false
-cutoff_frequency = 20.0
-resonance = 0.0
-
-[effects.low_pass]
-enabled = false
-cutoff_frequency = 20000.0
-resonance = 0.0
-
-[effects.bass_mono]
-enabled = false
-cutoff_frequency = 80.0
-
-# Ratio 1:1, zero makeup, and zero output gain are transparent if this custom
-# compressor is enabled later.
-[effects.true_multiband_compressor]
-enabled = false
-crossover_1 = 120.0
-crossover_2 = 900.0
-crossover_3 = 4000.0
-threshold_1 = 0.0
-ratio_1 = 1.0
-attack_1 = 0.02
-release_1 = 0.2
-makeup_1 = 0.0
-threshold_2 = 0.0
-ratio_2 = 1.0
-attack_2 = 0.01
-release_2 = 0.12
-makeup_2 = 0.0
-threshold_3 = 0.0
-ratio_3 = 1.0
-attack_3 = 0.005
-release_3 = 0.08
-makeup_3 = 0.0
-threshold_4 = 0.0
-ratio_4 = 1.0
-attack_4 = 0.002
-release_4 = 0.06
-makeup_4 = 0.0
-knee = 6.0
-output_gain = 0.0
-
-# Apple's multiband unit is disabled because its crossover has measurable
-# insertion loss even at otherwise neutral settings. The crossover bands are
-# still populated as an editable example.
-[effects.multiband_compressor]
-enabled = false
-pre-gain = 0.0
-post-gain = 0.0
-attack_time = 0.02
-release_time = 0.1
-crossover_1 = 120.0
-crossover_2 = 900.0
-crossover_3 = 4000.0
-threshold_1 = 0.0
-headroom_1 = 40.0
-eq_1 = 0.0
-threshold_2 = 0.0
-headroom_2 = 40.0
-eq_2 = 0.0
-threshold_3 = 0.0
-headroom_3 = 40.0
-eq_3 = 0.0
-threshold_4 = 0.0
-headroom_4 = 40.0
-eq_4 = 0.0
-
-[effects.dynamics_processor]
-enabled = false
-compression_threshold = 0.0
-headroom = 40.0
-expansion_ratio = 1.0
-expansion_threshold = -120.0
-attack_time = 0.03
-release_time = 0.1
-master_gain = 0.0
-
-[effects.reverb]
-enabled = false
-dry_wet_mix = 5.0
-small_large_mix = 35.0
-pre-delay = 0.0149
-modulation_rate = 1.2304
-modulation_depth = 0.4
-small_size = 0.0147
-small_density = 0.655
-small_hifreq_absorption = 0.75
-small_delay_range = 0.3956
-large_size = 0.0614
-large_delay = 0.001
-large_density = 0.68
-large_delay_range = 0.585
-large_hifreq_absorption = 0.6405
-filter_frequency = 1500.0
-filter_bandwidth = 3.0
-filter_gain = 0.0
-
-# The limiter is the only dynamics stage enabled in the starter profile. With
-# zero pre-gain it only catches full-scale overs.
-[effects.peak_limiter]
-enabled = true
-attack_time = 0.002
-release_time = 0.005
-pre-gain = 0.0
+6 = "auto_gain_2"
+7 = "peak_limiter"
 
 [effects.auto_gain]
-enabled = false
-target_db = -16.0
+enabled = true
+target_db = 0.0
 max_gain_db = 0.0
-gate_db = -55.0
-up_db_per_s = 1.5
-down_db_per_s = 60.0
-guard_ceiling_db = -1.0
+gate_db = -3
+up_db_per_s = 0.1
+down_db_per_s = 60
+min_gain_db = -6
+type = "auto_gain"
+pre_gain_db = 0.0
+maximum_db = 0.0
+mean_db = 0.0
+pid_kd = 1E-05
+pid_ki = 5
+pid_kp = 0.001
+averaging_time = 0.1
+speed = 1
+
+
+[[eq.band]]
+type = "parametric"
+frequency = 53.10233635570195
+gain_db = 17.109156
+bandwidth = 5.15
+
+[[eq.band]]
+type = "parametric"
+frequency = 131.95043957090377
+gain_db = -6.192857142857143
+bandwidth = 2.55
+
+[[eq.band]]
+type = "parametric"
+frequency = 132.55287811309518
+gain_db = -3.84375
+bandwidth = 5.15
+
+[[eq.band]]
+type = "parametric"
+frequency = 506
+gain_db = -1.5
+bandwidth = 5.3
+
+[[eq.band]]
+type = "parametric"
+frequency = 650
+gain_db = 1
+bandwidth = 2.55
+
+[[eq.band]]
+type = "parametric"
+frequency = 405.9169124030927
+gain_db = -4.459151785714287
+bandwidth = 2.55
+
+[[eq.band]]
+type = "parametric"
+frequency = 1249.6230447757716
+gain_db = 3.018749999999997
+bandwidth = 3.15
+
+[[eq.band]]
+type = "parametric"
+frequency = 1995.0801452849307
+gain_db = -1.320437
+bandwidth = 1.55
+
+[[eq.band]]
+type = "resonant_high_shelf"
+frequency = 8110.401775935971
+gain_db = 16.47937139127994
+bandwidth = 3.3150991440864446
+
+
+
+
+
+[[eq.band]]
+type = "parametric"
+frequency = 14148.535200079154
+gain_db = -7.436383928571431
+bandwidth = 0.3336062006828127
+
+[effects.true_multiband_compressor]
+enabled = true
+type = "true_multiband_compressor"
+band_count = 8
+start_1 = 5
+end_1 = 90
+start_2 = 90
+end_2 = 150
+start_3 = 150
+end_3 = 500
+start_4 = 500
+end_4 = 1500
+start_5 = 1500
+end_5 = 2800
+start_6 = 2800
+end_6 = 4500
+start_7 = 4500
+end_7 = 7600
+threshold_1 = -15
+threshold_2 = -15
+threshold_3 = -20
+threshold_4 = -22
+threshold_5 = -27
+threshold_6 = -30
+threshold_7 = -35
+attack_1 = 0.2
+attack_2 = 0.2
+attack_3 = 0.1
+attack_4 = 0.1
+attack_5 = 0.1
+attack_6 = 0.1
+attack_7 = 0.1
+release_1 = 1
+release_2 = 0.5
+release_3 = 0.1
+release_4 = 0.1
+release_5 = 0.1
+release_6 = 0.2
+release_7 = 0.2
+pre_gain_db = 0.0
+knee = 24
+ratio_1 = 10
+ratio_2 = 5
+ratio_3 = 3
+ratio_4 = 4
+ratio_5 = 5
+ratio_6 = 6
+ratio_7 = 6
+makeup_1 = 0.0
+makeup_2 = 0.0
+makeup_3 = 0.0
+makeup_4 = 0.0
+makeup_5 = 0.0
+makeup_6 = 0.0
+makeup_7 = 0.0
+attack_8 = 0.1
+end_8 = 40000
+makeup_8 = 0.0
+output_gain = 0.0
+ratio_8 = 8
+release_8 = 0.2
+start_8 = 7600
+threshold_8 = -32
+punch = 1
+speed = 0.2
+band_1_mono = 0.0
+
+[effects.auto_gain_2]
+enabled = true
+type = "auto_gain"
+down_db_per_s = 6
+gate_db = -80
+max_gain_db = 0.0
+min_gain_db = -60
+target_db = -1
+up_db_per_s = 0.01
+maximum_db = -1
+mean_db = -1
+pid_kd = 0.0
+pid_ki = 2
+pid_kp = 15
+averaging_time = 0.02
+speed = 40
+
+[effects.stereo_width]
+enabled = true
+type = "stereo_width"
+bass_mono_frequency = 90
+output_db = 0.0
+width_percent = 150
+pre_gain_db = 0.0
+enhancement_high_hz = 40000
+enhancement_low_hz = 1500
+speed = 0.01
+
+[[sidechain]]
+source = "true_multiband_compressor"
+target = "eq"
+parameter = "band_1_gain_db"
+amount_percent = 50
+source_metric = "band_1_gain_reduction_db"
+attack_ms = 50
+release_ms = 200
+invert = false
+
+[[sidechain]]
+source = "true_multiband_compressor"
+target = "eq"
+parameter = "band_6_gain_db"
+amount_percent = 0.0
+source_metric = "band_3_gain_reduction_db"
+attack_ms = 50
+release_ms = 100
+invert = false
+
+[[sidechain]]
+source = "true_multiband_compressor"
+target = "eq"
+parameter = "band_9_gain_db"
+amount_percent = 100
+source_metric = "band_8_gain_reduction_db"
+attack_ms = 50
+release_ms = 100
+invert = false
+
+[[sidechain]]
+source = "true_multiband_compressor"
+source_metric = "band_2_gain_reduction_db"
+target = "eq"
+parameter = "band_2_gain_db"
+amount_percent = 0.0
+attack_ms = 100
+release_ms = 50
+invert = false
+
+
+[[sidechain]]
+source = "true_multiband_compressor"
+source_metric = "band_4_gain_reduction_db"
+target = "eq"
+parameter = "band_7_gain_db"
+amount_percent = 0.0
+invert = false
+attack_ms = 100
+release_ms = 50
+
+[[sidechain]]
+source = "auto_gain_2"
+source_metric = "automatic_gain_db"
+target = "preamp"
+parameter = "gain_db"
+amount_percent = 0.0
+invert = false
+attack_ms = 100
+release_ms = 5000
+
+[effects.peak_limiter]
+enabled = true
+type = "peak_limiter"
+pre_gain_db = -0.5
+attack_time = 0.0005
+pre_gain = 0.0
+release_time = 0.04

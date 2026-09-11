@@ -19,20 +19,53 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0.0</string>
+	<string>1.1.4</string>
 	<key>CFBundleVersion</key>
-	<string>1.0.0</string>
+	<string>1.1.4</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.music</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>15.0</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
-	<key>NSAudioCaptureUsageDescription</key>
-	<string>Audio Effects captures your Mac&apos;s playback so it can apply the processing chain and send the result to your selected speakers or audio interface.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Audio Effects uses microphone access only when you explicitly configure a physical audio input instead of native System Audio.</string>
+	<string>Audio Effects processes the system audio stream captured from your selected input device.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>TOML Configuration</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.audiofx.toml</string>
+			</array>
+		</dict>
+	</array>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.audiofx.toml</string>
+			<key>UTTypeDescription</key>
+			<string>TOML Configuration</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.plain-text</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>toml</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
 </dict>
 </plist>

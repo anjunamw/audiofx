@@ -1,540 +1,372 @@
 # Audio Effects · Native System-Wide DSP for macOS
 
-[![macOS 15+](https://img.shields.io/badge/macOS-15%2B-111111?logo=apple)](https://support.apple.com/macos)
-[![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-arm64-6e6e73?logo=apple)](#compatibility)
-[![Swift 6.3](https://img.shields.io/badge/Swift-6.3-F05138?logo=swift&logoColor=white)](Package.swift)
-[![Runtime dependencies: none](https://img.shields.io/badge/runtime%20dependencies-none-2ea44f)](#what-just-works-means)
-[![MIT licensed](https://img.shields.io/badge/license-MIT-blue)](LICENSE.md)
+[![macOS 15+](https://img.shields.io/badge/macOS-15%2B-111111?logo=apple)](#requirements)
+[![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-arm64-6e6e73?logo=apple)](#distributable-build)
+[![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)](macos/Package.swift)
+[![DSP at 384 kHz](https://img.shields.io/badge/DSP-384%20kHz-4db6ac)](#shipped-configuration)
+[![BlackHole capture](https://img.shields.io/badge/capture-BlackHole%202ch-263238)](#how-it-works)
+[![MIT licensed](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+**Your Mac. Your mix. Your signal chain.**
+
+Turn your entire Mac into a live audio playground. Sculpt the low end, dial in
+multiband compression, add tube warmth, and open up the stereo image—then watch
+the signal respond through live spectra, per-stage meters, and an X-Y
+oscilloscope. **Unlimited parametric EQ. Your choice of effect order. Sidechains
+that make one effect drive another.** All inside a native macOS control app,
+with device-supported processing rates including **384 kHz**.
+
+The whole setup lives in one editable `config.toml`: your devices, your effects,
+your parameters, your order. Tweak it live in the app, save a preset, and take
+your sound with you. **Free and open source. No account, subscription, or
+telemetry.**
 
 > [!IMPORTANT]
-> **One DMG. One app. No runtime dependency installer.** A person can download
-> [`Audio-Effects-1.0.0.dmg`](dist/Audio-Effects-1.0.0.dmg), drag
-> **Audio Effects.app** to Applications, approve macOS Gatekeeper and System
-> Audio Recording when prompted, and start processing sound. They do not need
-> Homebrew, Xcode, Command Line Tools, Swift, Terminal, or a virtual audio
-> driver.
+> **Ready to shape your system audio?** Download
+> [Audio Effects 1.1.4 for Apple Silicon](dist/Audio-Effects-1.1.4.dmg), or follow
+> the [source quick start](#quick-start). This version uses **BlackHole 2ch** for
+> capture; the source controller installs it automatically.
 
-Audio Effects is a free, open-source, system-wide audio DSP engine for macOS. It
-captures playback through Apple's native Core Audio process-tap API, sends it
-through a configurable Audio Unit graph, and renders the processed stream
-directly to the selected speakers, headphones, DAC, or audio interface.
-
-> Audio Effects is not an installer wrapped around a pile of prerequisites. The
-> application is the complete runtime: capture bootstrap, configuration,
-> routing, DSP, editor, metering, recovery, and cleanup are one governed system.
-
-> [!NOTE]
-> This README is the end-user installation and operating guide. The complete
-> configuration schema lives in [`config_README.md`](config_README.md), while
-> the reproducible release pipeline lives in [`build.sh`](build.sh).
+**[Explore the features](#features) · [Quick start](#quick-start) ·
+[Configuration reference](config_README.md) · [Build your own](#distributable-build)**
 
 ---
 
-## 1. Install and hear processed audio
+## Features
 
-### Download
-
-1. Download [`Audio-Effects-1.0.0.dmg`](dist/Audio-Effects-1.0.0.dmg).
-2. Open the DMG.
-3. Drag **Audio Effects.app** onto the **Applications** shortcut.
-4. Eject the disk image.
-
-The repository also tracks the verified
-[`Audio Effects.app`](dist/Audio%20Effects.app) bundle for inspection. The DMG
-is the normal installation path.
-
-### Open it through Gatekeeper
-
-The public build is ad-hoc signed and integrity-checked, but it is not yet
-Developer ID signed or notarized. macOS therefore requires one explicit trust
-decision:
-
-1. Open **Applications** in Finder.
-2. Control-click **Audio Effects.app**, choose **Open**, then choose **Open**
-   again.
-3. If macOS still blocks it, open **System Settings → Privacy & Security**.
-4. Scroll to **Security**, click **Open Anyway** beside Audio Effects, approve
-   with Touch ID or your password, and confirm **Open**.
-
-That exception is remembered for this app. Apple documents the same flow in
-[Open a Mac app from an unidentified developer](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/mac).
-
-### Approve System Audio Recording
-
-On the first capture read, macOS asks whether Audio Effects may record system
-audio. Choose **Allow**. If macOS asks for a relaunch, quit Audio Effects and
-open it once more.
-
-If permission was denied:
-
-1. Open **System Settings → Privacy & Security**.
-2. Open **Screen & System Audio Recording**.
-3. Enable **Audio Effects**.
-4. Quit and reopen the app.
-
-This is an operating-system privacy decision, not a missing dependency.
-[Apple's permission guide](https://support.apple.com/guide/mac-help/control-access-to-screen-and-system-audio-recording-mchl592e5686/mac)
-shows the same settings panel.
+- **An EQ without a band limit.** Add as many parametric bands as you need,
+  drag the response curve, and see the result over live pre/post spectra.
+- **Multiband compression under your control.** Build one to eight True
+  Multiband bands, each with its own frequency range, threshold, ratio,
+  attack, release, and makeup gain.
+- **Build your own effects rack.** Chain Apple Audio Units with custom Auto
+  Gain, Bass Mono, Tube Warmth, and Stereo Width. Add multiple instances and
+  put them in the order that sounds right to you.
+- **Make your effects talk to each other.** Route meters or parameters into
+  other controls with independent sidechain amounts, inversion, attack, and
+  release. Let compression shape an EQ band while you watch it happen.
+- **See what you hear.** Per-stage level meters, pre/post spectra, an X-Y
+  oscilloscope, and a configurable spectrum analyzer put the signal on display.
+- **Keep every detail of your sound.** Edit live, Open/Save/Save As without
+  losing TOML comments, and carry the entire setup in one portable file.
+  Failed route changes restore the previous working graph.
 
 > [!TIP]
-> Do not install a virtual audio driver for Audio Effects. Native
-> **System Audio** capture is created privately when the app starts and removed
-> when it stops.
+> **Try a compressor-driven EQ.** On the Sidechains page, send a True Multiband
+> band's gain reduction to an EQ band's gain. The EQ follows the compressor's
+> activity while its saved baseline stays intact.
 
-### Choose the output and edit
+> [!NOTE]
+> **The file is the preset.** The native editor and the DSP engine use the same
+> human-readable configuration. Your chain stays editable, shareable, and easy
+> to version alongside your other presets.
 
-The app starts with a neutral 48 kHz profile. Open **Audio I/O** to select the
-physical output you want, then use the Parametric EQ, effect pages, Processing
-Order, and Levels views normally. If the starter profile names an output that
-is not present, Audio Effects automatically proposes the current compatible
-macOS output instead of failing.
+## How it works
 
----
+This version uses BlackHole's virtual-loopback device to capture system playback:
 
-## 2. What “just works” means
-
-The distributed app owns every runtime prerequisite it can legitimately own.
-The only user interactions are macOS security and privacy consent.
-
-| Concern | What the app does |
-|---|---|
-| System-audio capture | Creates an Apple Core Audio global stereo process tap; no third-party driver |
-| Feedback prevention | Excludes the Audio Effects process from its own tap |
-| Duplicate playback | Uses `mutedWhenTapped`, so original app output is suppressed while the processed path is active |
-| Input endpoint | Attaches the tap to a private, process-scoped aggregate input |
-| Prerequisite verification | Waits for Core Audio to publish the input and verifies it before graph preflight |
-| Physical output | Writes directly to the selected device through an AUHAL output unit |
-| Configuration | Seeds a neutral, editable profile into Application Support on first launch |
-| Recovery | Preserves the prior working graph and hardware state if replacement startup fails |
-| Repeat runs | Detects and reuses the active tap; teardown is safe to call more than once |
-| Shutdown | Stops render callbacks, destroys the private aggregate, destroys the tap, and exits cleanly |
-| Package managers | None at runtime |
-| Network services | None |
-
-### Native capture architecture
-
-```mermaid
-flowchart LR
-    A["macOS playback apps"] --> B["Private Core Audio process tap"]
-    B --> C["Private aggregate input"]
-    C --> D["AVAudioEngine · Float32 DSP graph"]
-    D --> E["Lock-free bridge"]
-    E --> F["AUHAL physical output"]
-    F --> G["Speakers · headphones · DAC · interface"]
-    H["Audio Effects output process"] -. "excluded from capture" .-> B
+```
+System audio output ─► BlackHole 2ch (virtual) ─► audiofx engine ─► physical output (e.g. DAC/speakers)
+                          (capture bridge)          (AVAudioEngine +              (HAL output unit)
+                                                      AudioToolbox AU chain)
 ```
 
-The process tap and aggregate device exist only inside the running Audio
-Effects process. They are not installed into `/Library`, do not register a
-kernel or system extension, do not replace the selected macOS output, and are
-not persistent after the app exits.
+1. `macos/ffx.sh` sets the macOS **output** device to `BlackHole 2ch`, so every app's
+   audio flows into the virtual device.
+2. The `audiofx` binary captures from `BlackHole 2ch`, runs the configured chain
+   (`[order]` in `config.toml`), and writes the processed audio directly to your
+   real output device via a CoreAudio HAL output unit. The graph processes
+   deinterleaved Float32 internally; its output bridge converts or copies into
+   one exact compatible PCM HAL-client format paired with the physical device.
+   Before starting, it validates the requested rate/depth pair, clamps the frame
+   count to each driver's advertised range, applies the settings, and verifies
+   readback so the runtime never assumes a format the hardware rejected.
+3. Parameter-only edits are applied to the running graph. Structural and route
+   changes build a replacement graph transactionally: audiofx preflights the
+   request and snapshots touched hardware first, then restores the previous
+   hardware state and a fresh prior graph if the candidate cannot start.
+4. The UI's **Stop** button, `./macos/ffx.sh stop`, Cmd-Q, and graceful termination tear the
+   engine down and restore the system output directly to the configured physical
+   device rather than leaving macOS routed through BlackHole.
 
-Apple's
-[Capturing system audio with Core Audio taps](https://developer.apple.com/documentation/coreaudio/capturing-system-audio-with-core-audio-taps)
-sample describes the same public API boundary. Audio Effects wraps that
-boundary in a verified lifecycle and feeds it into the existing DSP engine.
-
-### Idempotent startup and recovery
-
-```mermaid
-flowchart TD
-    A["Resolve or seed config"] --> B{"Native System Audio?"}
-    B -- yes --> C{"Tap already active?"}
-    C -- no --> D["Create tap"]
-    C -- yes --> F["Reuse it"]
-    D --> E["Create + verify private input"]
-    E --> F
-    B -- explicit physical input --> G["Use configured input"]
-    F --> H["Preflight exact input/output formats"]
-    G --> H
-    H --> I["Snapshot touched hardware"]
-    I --> J["Build and start candidate graph"]
-    J -- success --> K["Publish ready state"]
-    J -- failure --> L["Restore hardware + prior graph"]
-    K --> M["Stop: graph → aggregate → tap"]
-```
-
-Every mutating step has a postcondition. A malformed edit is rejected before
-the live route stops. A candidate graph that cannot start rolls back. A stale
-legacy default is migrated to `System Audio` atomically. A silent desktop does
-not deadlock startup; the aggregate starts immediately and supplies silence
-until another process emits sound.
+The signal chain, its order, and every parameter are read from `config.toml`. See
+[`config_README.md`](config_README.md) for the complete configuration reference.
 
 ---
 
-## 3. The signal chain
+## Sidechains in the UI
 
-The checked-in profile is deliberately conservative:
+The **Sidechains** page selects a source effect, source signal or parameter,
+destination effect, and destination control. Every exposed Audio Unit parameter
+is available as a source; every writable parameter is a destination. Synthetic
+Pre Gain, dedicated Preamp Gain, and each Parametric EQ band's frequency, gain,
+bandwidth, and filter type participate too. Read-only parameters remain sources
+only, and the UI reports parameters unavailable in the effect's current mode.
 
-- preamp at `0.0 dB`;
-- ten populated parametric EQ bands from 31.25 Hz through 16 kHz;
-- every EQ band at `0.0 dB` with a one-octave bandwidth;
-- high-pass, low-pass, bass mono, compressors, reverb, and auto-gain disabled;
-- peak limiter enabled with `0.0 dB` pre-gain as a full-scale safety catch;
-- 48 kHz, Float32 internal processing, and a 512-frame requested buffer.
+Each send adds `source value × amount` to the destination's saved base value.
+**Invert** negates that contribution: positive becomes negative and negative
+becomes positive. Amount is 0.01–40× (1× = 100%); 0 mutes the send. Attack and
+Release smooth each route independently. Multiple sends to a destination add
+before clamping to its range; switches and indexed controls snap to valid steps.
+The main audio path remains unchanged by creating a send.
 
-Nothing is hidden in a binary preset. The same values appear in
-[`config.toml`](config.toml), in the native editor, and in saved documents.
+The mapping label states both units. For example, Width at 150%, Amount 0.01×,
+and Invert produce a −1.5 dB offset when the destination is an EQ band gain.
+Parameters emit their current setting, while meter sources emit measured audio
+activity. A parameter without modulation remains a constant source. Destination
+controls and graphs show live values without saving modulation into the baseline.
 
-### Processing features
+Routes persist in `[[sidechain]]` tables. `source_metric = "parameter:width_percent"`
+selects Stereo Width's Width parameter; existing meter identifiers such as
+`automatic_gain_db` and `band_1_gain_reduction_db` remain supported. `invert = true`
+reverses the route, and omission defaults to false. `amount_percent`, `attack_ms`,
+and `release_ms` retain their existing meanings.
 
-- Unlimited parametric EQ bands with arbitrary frequency, gain, bandwidth, and
-  parametric, shelf, pass, stop, or resonant filter types.
-- A live draggable composite EQ response plus pre/post spectrum display.
-- Apple's multiband compressor, dynamics processor, reverb, delay, pitch,
-  filtering, and peak-limiter Audio Units.
-- A custom true multiband compressor with four Linkwitz-Riley bands, standard
-  Threshold / Ratio / Attack / Release / Makeup controls, and measured
-  per-band gain reduction.
-- A custom bass-mono stage and a bounded auto-gain stage.
-- Arbitrary processing order from the human-readable `[order]` table.
-- Live parameter updates for compatible edits and transactional graph
-  replacement for topology or route changes.
-- Per-stage RMS/peak meters, peak hold, clip count, dynamics reduction,
-  spectra, session peak, FIFO fill, underrun/overrun counts, and clock-drift
-  correction.
-- Loss-preserving Open, Save, and Save As: comments and unknown TOML fields are
-  retained instead of canonicalizing the entire file.
+## Requirements
 
-### Why the custom multiband compressor exists
+- macOS 15 (Sequoia) or newer, on Apple Silicon or Intel.
+- The Swift toolchain (Xcode Command Line Tools).
+- [Homebrew](https://brew.sh), `SwitchAudioSource`, `jq`, and the
+  [BlackHole 2ch](https://github.com/ExistentialAudio/BlackHole) virtual driver.
 
-Apple's multiband unit has useful character, but its controls do not map cleanly
-to a conventional compressor and its crossover has measurable insertion loss
-at nominally neutral settings. Audio Effects retains that unit and also ships a
-separate `true_multiband_compressor` whose 1:1 mode is tested for
-transparency, whose gain law uses standard terminology, and whose metering is
-reported by the rendering unit itself.
+You do **not** need to install these by hand. `macos/ffx.sh` detects anything missing and
+installs it automatically (Homebrew, the Command Line Tools, the Homebrew CLIs, and
+the BlackHole cask), then builds the release binary on first run.
 
----
+### Running the test suite
 
-## 4. Configuration as a portable document
+The runner schedules tests sequentially because native AppKit work shares the
+main actor with deadline-based editor tests. Explicit concurrency tests retain
+their concurrent tasks; every test and assertion still runs.
 
-The installed app keeps its live document at:
-
-```text
-$HOME/Library/Application Support/Audio Effects/config.toml
-```
-
-On first launch it creates the directory and copies the bundled neutral
-template. The write is local to the current account. A corrupt or unwritable
-document does not terminate the app; the window opens with a clear status and
-safe built-in defaults.
-
-The core route is intentionally portable:
-
-```toml
-[device]
-input = "System Audio"
-output = "MacBook Pro Speakers"
-sample_rate = 48000
-bit_depth = 32
-buffer_size = 512
-monitor_rate = 0.1
-peak_hold_ms = 1500
-
-[preamp]
-gain_db = 0.0
-```
-
-`System Audio` is a capture mode owned by the app, not the name of hardware the
-user needs to install. Select the output from the Audio I/O page; the exact
-device name is then saved in the document.
-
-Older audiofx documents that contain the former default loopback name are
-migrated automatically to `System Audio` while preserving the output, sample
-rate, effects, comments, and other settings. Explicitly configured physical
-inputs remain untouched.
-
-See [`config_README.md`](config_README.md) for every section, supported effect,
-parameter name, filter type, editor behavior, and validation rule.
-
----
-
-## 5. Security, permissions, and privacy
-
-### What macOS may ask
-
-| Prompt | Why it appears | Required for default use? |
-|---|---|---|
-| Gatekeeper **Open** / **Open Anyway** | The current public artifact is ad-hoc signed, not notarized | Yes, once |
-| **System Audio Recording** | The native process tap reads playback from other apps | Yes, once |
-| **Microphone** | A user explicitly selected a physical input instead of `System Audio` | No |
-| Administrator password for installation | Not used | No |
-
-### What Audio Effects does not do
-
-- It does not upload, stream, record, or retain captured audio.
-- It does not include analytics, telemetry, an account system, ads, or an
-  updater.
-- It does not install launch agents, daemons, kernel extensions, audio drivers,
-  package managers, or command-line tools.
-- It does not require administrator privileges.
-- It does not alter the macOS default output for native capture.
-
-Captured frames remain in memory long enough to pass through the DSP graph and
-bounded ring buffer. The only persistent user data is the configuration the
-user saves.
-
----
-
-## 6. Day-to-day operation
-
-### Start
-
-Open **Audio Effects** from Applications. Reopening it while the persistent
-service is already running reveals the existing control window instead of
-starting a second DSP process.
-
-### Apply changes
-
-Parameter-only edits reach the live graph. Structural edits and Audio I/O
-changes go through a preflighted replacement transaction. If the new graph
-fails, Audio Effects restores the prior graph and reports the exact failure in
-the window.
-
-### Stop
-
-Use the window's **Stop** action or press **Command-Q**. Audio Effects stops the
-output callback first, then the engine, private aggregate, and process tap.
-Because native capture never replaces the system output, ordinary playback
-returns directly to the output selected in macOS as soon as the tap stops.
-
-### Hot-plug behavior
-
-- If the configured output disappears, Audio Effects uses the current
-  compatible system output when safe.
-- If no safe output is available, the app remains open in a waiting state.
-- Core Audio topology changes trigger a debounced retry.
-- The built-in microphone is never silently substituted for a missing explicit
-  input.
-
----
-
-## 7. Troubleshooting
-
-### The app is blocked before it opens
-
-Use the Gatekeeper steps in [Open it through Gatekeeper](#open-it-through-gatekeeper).
-Moving the app into Applications before approving it avoids granting separate
-exceptions to copies at different paths.
-
-### The window opens but meters remain at silence
-
-1. Confirm **Audio Effects** is enabled under **System Settings → Privacy &
-   Security → Screen & System Audio Recording**.
-2. Quit and reopen the app after changing that permission.
-3. Play audio in another application; Audio Effects intentionally excludes its
-   own output from capture.
-4. Open **Audio I/O** and confirm the selected physical output is connected.
-5. Check the status line for a format or route diagnostic.
-
-### Audio is doubled
-
-Quit any older loopback-based audio routing tool that may still be changing the
-macOS output. Audio Effects itself uses `mutedWhenTapped`, which suppresses the
-unprocessed path only while its native tap is actively read.
-
-### Audio stops after an interface is unplugged
-
-Reconnect it or select another output in **Audio I/O**. The app remains alive
-and retries instead of terminating.
-
-### The app was force-killed
-
-The native tap and private aggregate are process-scoped, so macOS removes them
-with the process. The next launch creates and verifies a fresh pair. No
-persistent driver repair is needed.
-
----
-
-## 8. Compatibility
-
-| Item | Current public artifact |
-|---|---|
-| Minimum OS | macOS 15.0 |
-| CPU | Apple Silicon (`arm64`) |
-| App version | 1.0.0 |
-| App identifier | `com.anjunamw.audiofx` |
-| Signing | Ad-hoc signed and seal-verified |
-| Notarization | Not yet notarized |
-| Runtime prerequisites | None outside macOS |
-
-The Core Audio process-tap API first appeared before this project's minimum OS,
-so every supported runtime includes it. The tracked DMG is Apple Silicon only;
-Intel users can build the source on an Intel Mac with a compatible Swift
-toolchain, but the published 1.0.0 DMG does not claim an Intel slice.
-
----
-
-## 9. Release verification
-
-[`build.sh`](build.sh) is a fail-closed release pipeline, not a packaging
-shortcut. A successful run proves:
-
-1. the Swift test suite passes;
-2. the release executable builds and its debug metadata is stripped;
-3. the binary contains neither a build-account name nor a `/Users/` path;
-4. the icon, resource bundle, neutral configuration, executable, and privacy
-   strings are present;
-5. the app's code-signature seal verifies;
-6. a clean configuration home is seeded successfully;
-7. the staged app creates and destroys native System Audio capture;
-8. the GUI enters a stable waiting state when deliberately configured with
-   nonexistent devices;
-9. the DMG verifies, mounts read-only, and exposes an Applications shortcut;
-10. the app inside the mounted DMG repeats the native-capture doctor;
-11. the published `.app` is copied only after every earlier gate passes.
-
-The native capture probe can additionally perform a real two-second read:
+`./macos/tools/test_all.sh` (and `./macos/build.sh`, which calls it) pass the Command Line
+Tools `Testing.framework` search path into SwiftPM so `import Testing` resolves.
+Do not run bare `swift test`; that misses the framework and fails.
 
 ```sh
-dist/Audio\ Effects.app/Contents/MacOS/audiofx --probe-system-audio
+./macos/tools/test_all.sh
+./macos/build.sh
 ```
-
-Success reports the private device, sample rate, linear peak, and dBFS peak,
-then destroys the aggregate and tap before exiting.
 
 ---
 
-## 10. Building from source
+## Shipped configuration
 
-> [!CAUTION]
-> This section is for contributors. People installing the DMG do not need any
-> of these tools or commands.
+The repository [`config.toml`](config.toml) is the selected listening profile dated
+2026-09-11. The build copies that file unchanged into the application's bundled
+default. It uses BlackHole 2ch input, LOXJIE AUDIO output, Shure MVX2U microphone,
+384 kHz / 32-bit audio, and a 512-frame buffer. Its chain is:
 
-Clone and build:
+```text
+Stereo Width → Auto Gain → True Multiband → Preamp → EQ → Auto Gain 2 → Peak Limiter
+```
+
+> [!IMPORTANT]
+> **Start with your hardware.** This is a tuned profile with active EQ,
+> compression, and sidechains. Set the device names and a supported sample rate
+> for your hardware before starting. The installed app seeds this profile only
+> when its configuration does not already exist; an existing saved configuration
+> remains in use. Open `config.toml` in the app to load the shipped profile explicitly.
+
+## Quick start
 
 ```sh
 git clone https://github.com/anjunamw/audiofx.git
 cd audiofx
-swift build -c release
-./build.sh
+
+# Start the pipeline. On a fresh machine this installs every missing
+# dependency, builds the release binary, routes audio through audiofx, and
+# opens the persistent native control app. The shell command then returns.
+./macos/ffx.sh start
+
+# Re-running start reveals the existing window. `levels` is a compatibility
+# alias that does the same thing; it does not start a second process.
+./macos/ffx.sh start
+./macos/ffx.sh levels
+
+# Edit live in the app and use Save / Save As, or edit the file externally and
+# reload it into the running service.
+"${EDITOR:-vi}" config.toml
+./macos/ffx.sh reload
+
+# Export the configured composite EQ response when you want a static artifact.
+./macos/ffx.sh eq-svg
+
+# The UI Stop button and this command both restore direct physical output.
+./macos/ffx.sh stop
 ```
 
-The release pipeline produces:
-
-```text
-dist/Audio Effects.app
-dist/Audio-Effects-1.0.0.dmg
-```
-
-The test target uses Apple's Swift Testing package. On a Command Line Tools
-host that lacks the `Testing` module, a swift.org toolchain can run it:
-
-```sh
-brew install swiftly
-swiftly init --assume-yes --skip-install --no-modify-profile
-swiftly install 6.3.3 --assume-yes
-swiftly run swift test
-```
-
-That dependency belongs only to development and release construction. It is
-not copied into the app and is not used on an end user's Mac.
-
-### Focused verification
-
-```sh
-bash -n build.sh ffx.sh tools/test_*.sh
-shellcheck -x build.sh ffx.sh
-swiftly run swift test
-./tools/test_all.sh
-./tools/test_ring_buffer.sh
-./tools/test_capabilities.sh
-./tools/test_config_editor.sh
-```
-
-### Source controller
-
-`ffx.sh` remains available for contributors who prefer a shell-controlled
-source build:
+### `macos/ffx.sh` commands
 
 | Command | Action |
-|---|---|
-| `./ffx.sh start` | Build when needed, start native capture, and open the persistent editor |
-| `./ffx.sh stop` | Stop the graph and native capture |
-| `./ffx.sh restart` | Stop, then start |
-| `./ffx.sh reload` | Re-read `config.toml` through `SIGHUP` |
-| `./ffx.sh levels` | Reveal the existing control window |
-| `./ffx.sh eq-svg` | Export a timestamped composite EQ response |
-| `./ffx.sh debug` | Print device, process, and recent-log diagnostics |
+|---------|--------|
+| `./macos/ffx.sh start` | Install/build as needed, start the persistent DSP service and native control app, and route system audio through `audiofx`. If already running, reveal the existing window. |
+| `./macos/ffx.sh stop` | Gracefully stop the service and restore macOS output directly to the configured physical device. |
+| `./macos/ffx.sh restart` | Stop (including direct-output restoration), then start. |
+| `./macos/ffx.sh levels` | Compatibility alias for `start`; reveal the same persistent control window. |
+| `./macos/ffx.sh reload` | Re-read `config.toml` via `SIGHUP`; a failed replacement leaves or restores the prior working graph. |
+| `./macos/ffx.sh eq-svg` | Render a timestamped static composite EQ response into `EQs/`. |
+| `./macos/ffx.sh debug` | Print current devices, engine status, and recent log lines. |
+| `./macos/ffx.sh` | Print current input/output/DSP status. |
+| `./macos/ffx.sh help` | Show usage. |
 
-The default `System Audio` route does not ask `ffx.sh` to install or switch an
-audio driver. Optional debug inventory and explicit legacy/custom routing may
-use developer-side Homebrew utilities; none are part of the app path.
+### Environment variables
 
-### Direct binary diagnostics
+| Variable | Effect |
+|----------|--------|
+| `FFX_MIC_DEVICE` | System **input** device to select on `start` (prefix-matched). Set empty to leave the input untouched. |
+| `FFX_REPAIR_CLT` | Set to `1` to permit the destructive Command Line Tools reinstall recovery path. Off by default. |
 
-```sh
-.build/release/audiofx --list-devices
-.build/release/audiofx --list-formats "MacBook Pro Speakers"
-.build/release/audiofx --list-params reverb
-.build/release/audiofx --doctor
-.build/release/audiofx --probe-system-audio
-.build/release/audiofx --config config.toml --verbose
-.build/release/audiofx --config config.toml --monitor
-.build/release/audiofx --config config.toml --daemon
-```
-
-`SIGHUP` reloads configuration, `SIGUSR1` reveals the existing window, and
-`SIGINT` or `SIGTERM` performs graceful teardown.
+The capture and output device names are read from `config.toml` (`[device] input`
+and `[device] output`), so `audiofx` works with any DAC, interface, or speakers —
+just set the names that match your hardware.
 
 ---
 
-## 11. Repository map
+## The audiofx binary directly
+
+`macos/ffx.sh` is the controller; the engine itself is a Swift executable you can run
+on its own:
+
+```sh
+swift build --package-path macos -c release
+macos/.build/release/audiofx --list-devices             # enumerate audio devices
+macos/.build/release/audiofx --list-formats "LOXJIE AUDIO" # exact runtime + DAC pairs
+macos/.build/release/audiofx --list-params reverb       # list AU parameters for an effect
+macos/.build/release/audiofx --doctor                   # startup dependency report
+macos/.build/release/audiofx --probe-input "BlackHole 2ch" # 2 s capture-peak probe
+macos/.build/release/audiofx --config config.toml --verbose  # foreground, verbose
+macos/.build/release/audiofx --config config.toml --monitor  # persistent native control app
+macos/.build/release/audiofx --config config.toml --daemon   # auto start/stop on device presence
+```
+
+Signals: `SIGHUP` reloads the config; `SIGUSR1` reveals the existing control
+window; `SIGINT`/`SIGTERM` shut down gracefully and restore direct output.
+
+### Runtime checks
+
+```sh
+swift build --package-path macos -c debug -Xswiftc -strict-concurrency=complete -Xswiftc -warnings-as-errors
+swift build --package-path macos -c release -Xswiftc -strict-concurrency=complete -Xswiftc -warnings-as-errors
+./macos/tools/test_all.sh
+./macos/tools/test_ring_buffer.sh
+./macos/tools/test_capabilities.sh
+./macos/tools/test_config_editor.sh
+```
+
+The standalone ring harness exercises stereo fidelity, wraparound, missing
+channels, underrun/overrun accounting, capacity geometry, bounded clock
+correction, interleaved/planar Float32 output, and Float32-to-signed-integer
+conversion (including packed, aligned, interleaved, non-interleaved, and endian
+variants). The capability suite verifies paired device/rate/depth selection and
+read-only live enumeration.
+The editor suite covers loss-preserving TOML Open/Save/Save As behavior,
+external-edit conflict detection, validation/catalog metadata, staged route
+application, live-edit rollback, and structural rebuild requests.
+
+---
+
+## Distributable build
+
+```sh
+./macos/build.sh
+```
+
+One command produces `dist/Audio-Effects-1.1.4.dmg` and `dist/Audio Effects.app`. The pipeline runs the
+test suite, builds the release binary, verifies it embeds no user-specific
+paths after stripping debug metadata, generates the application icon from the repository artwork, assembles
+`Audio Effects.app` (executable, Info.plist with the microphone usage
+description, SwiftPM resource bundle, and the repository `config.toml` as the
+bundled default configuration), ad-hoc signs and verifies the bundle, validates
+the staged app's `--doctor` report under a clean configuration home, proves the
+app launches into its waiting state and exits cleanly when the configured audio
+devices are absent, packages the compressed disk image with an `/Applications`
+drag-install link, and validates the `--doctor` report again from the mounted
+read-only image. Intermediates under `macos/.work/` are removed on success.
+
+> [!TIP]
+> **Grab the app and make it yours.** Open the DMG and drag `Audio Effects.app`
+> onto the bundled `/Applications` link. The public DMG is for Apple Silicon;
+> Intel users build from source on an Intel Mac. The build targets the host
+> architecture. The app is ad-hoc signed and is not notarized.
+
+### Installed app
+
+The app carries its compiled engine and resources. BlackHole must be installed
+for the shipped input route. The app opens in a waiting state when that input
+is absent:
+
+- Configuration lives at
+  `~/Library/Application Support/Audio Effects/config.toml` and is seeded from
+  the bundled default on first launch. A corrupt or unwritable configuration
+  falls back to built-in defaults with a status-bar explanation; the app does
+  not exit.
+- `--doctor` prints the startup dependency report — resource bundle, icon,
+  AudioUnit registrations, configuration source, device inventory, route
+  resolution, record-permission state — and exits 0 when the app is
+  launchable. `macos/build.sh` gates on this report twice.
+- When the configured input device is absent, the app opens its window in a
+  read-only waiting state and starts processing automatically when the device
+  appears. It never substitutes the built-in microphone: routing a live
+  microphone through a high-gain DSP chain into speakers is a feedback hazard.
+- When the configured output device is absent, the app routes to the current
+  system-default output when that device is distinct from the capture device
+  and exposes a compatible PCM format the engine drives; otherwise it waits.
+  Device hot-plug and default-output changes retry automatically; `SIGHUP`
+  re-reads the configuration.
+- After the pipeline starts, the app applies the macOS system route itself:
+  the default output switches into the capture device and the optional
+  `[device] mic` key pins the default input, with every change reported in
+  the status bar. Stop restores the direct output. `./macos/ffx.sh start`/`./macos/ffx.sh stop`
+  manage the same route externally.
+- On first launch macOS asks for microphone access (system-audio capture uses
+  an input tap). The request appears only once a viable route exists — a host
+  with no matching devices never prompts. Denied permission produces a waiting
+  state with instructions, not a failed launch.
+
+---
+
+## Project layout
 
 ```text
 audiofx/
-├── dist/
-│   ├── Audio Effects.app/          # verified distributable app
-│   └── Audio-Effects-1.0.0.dmg     # drag-install disk image
-├── Sources/audiofx/
-│   ├── SystemAudioTap.swift        # native tap, private input, idempotent registry
-│   ├── AudioFXBundledApp.swift     # first-launch session, config seed, route planner
-│   ├── AudioFXApplicationController.swift
-│   │                               # persistent UI and graph transaction owner
-│   ├── AudioPipeline.swift         # AVAudioEngine DSP and AUHAL output
-│   ├── AudioPipelineReplacement.swift
-│   │                               # snapshot/apply/rollback transaction
-│   ├── DeviceManager.swift         # Core Audio discovery and exact format negotiation
-│   ├── RealtimeAudioRingBuffer.swift
-│   │                               # lock-free bridge, conversion, drift correction
-│   ├── AudioFXEditor*.swift        # native editor shell, pages, model
-│   ├── LevelsWindow.swift          # live meters and window lifecycle
-│   └── Resources/AppIcon.png
-├── Tests/audiofxTests/             # DSP, editor, routing, document, capability tests
-├── tools/                          # focused shakedown and characterization tools
-├── config.toml                     # portable neutral starter profile
-├── config_README.md                # complete configuration reference
-├── ffx.sh                          # optional contributor source controller
-├── build.sh                        # fail-closed app + DMG release pipeline
-└── Package.swift
+├── .idea/                  # shared project and platform modules
+├── macos/
+│   ├── Package.swift       # Swift executable, C helper, and test target
+│   ├── Sources/            # macOS engine, DSP, and native editor
+│   ├── Tests/              # all 206 Swift tests
+│   ├── tools/              # test runners and DSP characterization tools
+│   ├── build.sh            # test, build, sign, and package
+│   └── ffx.sh              # source-build controller
+├── raspbian/               # reserved platform directory; no implementation
+├── config.toml             # shared default listening profile
+├── config_README.md        # configuration reference
+├── CHANGELOG.md
+├── README.md
+├── LICENSE
+├── dist/                   # macOS application and disk image
+└── EQs/                    # optional EQ response exports
 ```
 
----
+`macos/config.toml` is a relative link to the shared root configuration, preserving
+the package's default CLI and test lookups without a second copy.
 
-## 12. Scope and non-goals
+The IDE project registers three modules. `audiofx.iml` owns shared root files
+and excludes the platform directories. `macos.iml` owns `macos/`;
+`raspbian.iml` owns `raspbian/`. The Raspbian directory reserves space for a
+future Raspberry Pi version and contains no application code.
 
-Audio Effects currently focuses on one high-integrity, system-wide stereo DSP
-path. It does not yet provide:
-
-- per-application volume mixing;
-- a headphone-correction preset database;
-- an iOS or Android remote;
-- automatic updates;
-- a notarized universal binary;
-- a spatial-audio setup wizard.
-
-Those are product features, not hidden prerequisites. Their absence does not
-change the install contract described above.
-
----
+Build and controller scripts resolve their files relative to the repository,
+so the checkout location does not affect the shared default configuration.
+Local IDE workspace, account, database, and plugin state is excluded from Git;
+portable module and Swift package settings are shared.
 
 ## Credits and license
 
-- Apple's public Core Audio tap, AVFAudio, AudioToolbox, AUHAL, and AppKit APIs
-  provide the native platform boundary.
-- EQ magnitude response uses the RBJ Audio EQ Cookbook biquad formulas.
-- [eqMac](https://eqmac.app/) remains an important interaction benchmark,
-  especially for people who prefer presets and per-app mixing.
+- [eqMac](https://eqmac.app/) by bitgapp — the interaction and UI benchmark.
+  If you want its presets and per-app mixing, support it.
+- [BlackHole](https://github.com/ExistentialAudio/BlackHole) by Existential Audio —
+  the virtual audio driver that makes system-wide capture possible.
+- EQ magnitude plots use the RBJ Audio EQ Cookbook biquad formulas.
 
-Audio Effects is released under the [MIT License](LICENSE.md).
+This project is released under the [MIT License](LICENSE).
