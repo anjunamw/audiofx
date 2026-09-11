@@ -78,7 +78,7 @@ shipped seven-stage chain actually delivered on **September 11, 2026**:
 | **macOS · Apple Silicon or Intel** | Your hardware sets the pace. Native controls, system-audio capture, and device-supported processing rates. | macOS 15+. Rate/depth support comes from the selected interface; sustainable DSP load depends on the Mac and the chain. |
 | **Raspberry Pi 5** | **Plenty of headroom.** The full shipped chain processed live iPhone AirPlay audio at 192 kHz; DSP processing at 384 kHz was also demonstrated. | Native outputs are deliberately capped at **192 kHz**. The tested board has 16 GB RAM. Physical 384 kHz output was not verified. |
 | **Raspberry Pi Zero 2 W** | **The whole shipped chain, on the little board.** Live iPhone AirPlay audio ran at **96 kHz** without removing an effect. | Native outputs are capped at **96 kHz**. At 192 kHz, the same chain exceeded its processing budget and repeatedly overran capture. |
-| **Raspberry Pi 3B / 3B+** | **Next on the bench.** | Not yet measured or validated. No supported processing rate is claimed yet. These boards expose USB host ports only; USB audio device mode is unavailable. |
+| **Raspberry Pi 3B+** | **Installed and running.** Fresh-image deployment, AirPlay service startup, browser controls, and the native analog PCM stream are verified. | Native processing is capped at **192 kHz**. Sustained live-audio performance and audible analog/HDMI playback remain unverified. USB audio device mode is unavailable. |
 
 ### Pi 5 has room. Zero 2 W has a limit.
 
@@ -114,14 +114,20 @@ and watch the meters.
 
 ### What is working—and what still needs a cable
 
-- **AirPlay into DSP is verified from an iPhone on both boards.** The
+- **The 3B+ is on the bench.** The tested board is a Model B Plus Rev 1.3,
+  running 64-bit Debian 13 after automated provisioning. Its analog driver
+  accepts stereo **192 kHz / 16-bit PCM** while the full seven-stage chain runs.
+  The initial silence-only run reported about **84% DSP load** at 1.4 GHz with
+  no throttling. That is a startup observation, not a sustained music benchmark.
+  HDMI is detected but disconnected; its route correctly switches to monitoring.
+- **AirPlay into DSP is verified from an iPhone on Pi 5 and Zero 2 W.** The
   off-the-shelf Shairport Sync receiver feeds the chain through a 44.1 kHz,
   stereo, 16-bit ALSA bridge; AudioFX resamples to the processing rate.
 - **The browser keeps the controls and live feedback.** Requests are capped at
   five updates per second and never pile up. The Zero's measured Wi-Fi run
   delivered roughly two updates per second, with a 0.79-second 95th-percentile
   response time. Expect a slower display on the smaller board.
-- **USB audio device mode is configured on both boards.** The Zero needed a
+- **USB audio device mode is configured on Pi 5 and Zero 2 W.** The Zero needed a
   reboot to switch its USB controller into peripheral mode. Both playback and
   capture interfaces are present; external-host enumeration and a physical
   USB audio round trip remain unverified.

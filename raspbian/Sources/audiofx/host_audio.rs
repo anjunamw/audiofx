@@ -11,6 +11,8 @@ use std::thread::{self, JoinHandle};
 pub const NATIVE_MAX_RATE: f64 = 192_000.0;
 pub const ZERO2_MAX_RATE: f64 = 96_000.0;
 pub const EXTERNAL_MAX_RATE: f64 = 768_000.0;
+const BUFFER_PERIODS: u64 = 8;
+const BCM2835_MIN_PERIOD_US: u64 = 10_000;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Routing {
@@ -157,11 +159,23 @@ impl HostAudio {
         let frames = config.device.buffer_size.clamp(64.0, 8192.0) as usize;
         let format = PcmFormat::from_bits(config.device.bit_depth)?;
         let rate = config.device.sample_rate.round().to_string();
-        let period =
-            ((frames as f64 / config.device.sample_rate * 1_000_000.0).ceil() as u64).to_string();
-        let buffer = ((frames as f64 * 8.0 / config.device.sample_rate * 1_000_000.0).ceil()
-            as u64)
+        let period_us = (frames as f64 / config.device.sample_rate * 1_000_000.0).ceil() as u64;
+        let period = period_us.to_string();
+        let buffer = ((frames as f64 * BUFFER_PERIODS as f64 / config.device.sample_rate
+            * 1_000_000.0)
+            .ceil() as u64)
             .to_string();
+        let card = output_card(output_device)?;
+        let (playback_period, playback_buffer) = if card == "Headphones"
+            || card.starts_with("bcm2835")
+        {
+            let period_us = period_us.max(BCM2835_MIN_PERIOD_US);
+            let buffer_us = period_us * BUFFER_PERIODS;
+            tracing::info!(output = %output_device, period_us, buffer_us, "Configured native output buffering");
+            (period_us.to_string(), buffer_us.to_string())
+        } else {
+            (period.clone(), buffer.clone())
+        };
         let mut capture = Command::new("arecord")
             .args([
                 "-q",
@@ -199,9 +213,9 @@ impl HostAudio {
                 "-r",
                 &rate,
                 "--period-time",
-                &period,
+                &playback_period,
                 "--buffer-time",
-                &buffer,
+                &playback_buffer,
             ])
             .stdin(Stdio::piped())
             .stdout(Stdio::inherit())

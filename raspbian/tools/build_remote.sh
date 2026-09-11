@@ -6,9 +6,11 @@ RASPBIAN_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly RASPBIAN_ROOT
 readonly BUILD_USER="${1}"
 readonly RELEASE_DIR="${RASPBIAN_ROOT}/.work/release"
-readonly CACHE_DIR="${RASPBIAN_ROOT}/../../cargo"
-readonly TARGET_DIR="${RASPBIAN_ROOT}/../../cargo-target"
-readonly RUST_OPTIONS="--remap-path-prefix=${RASPBIAN_ROOT}=audiofx"$'\x1f'"--remap-path-prefix=${CACHE_DIR}=cargo"
+BUILD_CACHE_ROOT="$(cd -- "${RASPBIAN_ROOT}/../.." && pwd)"
+readonly BUILD_CACHE_ROOT
+readonly CACHE_DIR="${BUILD_CACHE_ROOT}/cargo"
+readonly TARGET_DIR="${BUILD_CACHE_ROOT}/cargo-target"
+readonly RUST_OPTIONS="--remap-path-prefix=${BUILD_CACHE_ROOT}=audiofx-build"$'\x1f'"--remap-path-prefix=${CACHE_DIR}=cargo"
 if [[ ! "${BUILD_USER}" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]]; then
     printf 'Invalid build user\n' >&2
     exit 1

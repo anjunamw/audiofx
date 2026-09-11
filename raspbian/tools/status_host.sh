@@ -4,10 +4,20 @@ IFS=$'\n\t'
 
 systemctl show audiofx.service audiofx-usb.service shairport-sync.service \
     -p Id -p ActiveState -p SubState -p Result -p ConditionResult -p ExecMainStatus \
-    -p MemoryCurrent -p CPUUsageNSec -p TasksCurrent
+    -p MemoryCurrent -p CPUUsageNSec -p TasksCurrent -p CPUSchedulingPolicy -p CPUSchedulingPriority
 printf '\nAudio devices:\n'
 cat /proc/asound/cards
 cat /proc/asound/pcm
+printf '\nActive PCM hardware formats:\n'
+declare pcm parameters
+for pcm in /proc/asound/card*/pcm*/sub*/hw_params; do
+    if [[ -r "${pcm}" ]]; then
+        parameters="$(<"${pcm}")"
+        if [[ "${parameters}" != closed ]]; then
+            printf '%s\n%s\n' "${pcm}" "${parameters}"
+        fi
+    fi
+done
 printf '\nHDMI audio sinks:\n'
 for sink in /proc/asound/card*/eld*; do
     if [[ -r "${sink}" ]]; then
@@ -37,7 +47,7 @@ done
 printf '\nALSA device names:\n'
 aplay -L
 printf '\nAudio process CPU and resident memory (KiB):\n'
-ps -C audiofx-pi,shairport-sync,arecord,aplay -o pid,ppid,comm,pcpu,rss
+ps -C audiofx-pi,shairport-sync,arecord,aplay -o pid,ppid,comm,cls,rtprio,pcpu,rss
 printf '\nCurrent service messages:\n'
 declare service invocation
 for service in audiofx.service audiofx-usb.service shairport-sync.service; do
