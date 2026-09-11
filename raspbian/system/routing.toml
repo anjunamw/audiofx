@@ -1,0 +1,2 @@
+input = "audiofx_airplay"
+output = "plughw:CARD=vc4hdmi0,DEV=0"

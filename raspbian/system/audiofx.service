@@ -1,0 +1,24 @@
+[Unit]
+Description=AudioFX DSP and browser controls
+After=network.target sound.target audiofx-usb.service
+Wants=audiofx-usb.service
+
+[Service]
+Type=simple
+User=audiofx
+Group=audiofx
+SupplementaryGroups=audio
+WorkingDirectory=/var/lib/audiofx
+EnvironmentFile=/etc/default/audiofx
+ExecStart=/opt/audiofx/audiofx-pi --config /var/lib/audiofx/config.toml --listen ${AUDIOFX_LISTEN} --input ${AUDIOFX_INPUT} --output ${AUDIOFX_OUTPUT} --autostart
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/audiofx
+KillMode=mixed
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target

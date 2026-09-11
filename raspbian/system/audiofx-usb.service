@@ -1,0 +1,13 @@
+[Unit]
+Description=AudioFX USB Audio Class 2 device
+After=systemd-modules-load.service sys-kernel-config.mount
+Before=audiofx.service
+ConditionDirectoryNotEmpty=/sys/class/udc
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/opt/audiofx/usb_gadget.sh
+
+[Install]
+WantedBy=multi-user.target
