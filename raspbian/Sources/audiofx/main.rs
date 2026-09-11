@@ -98,7 +98,7 @@ fn dispatch(request: &mut Request, application: &mut Application) -> Result<Repl
             "/app.js" => Ok((
                 200,
                 "text/javascript; charset=utf-8",
-                include_bytes!("../web/app.js").to_vec(),
+                include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/.work/web/app.js")).to_vec(),
             )),
             "/style.css" => Ok((
                 200,

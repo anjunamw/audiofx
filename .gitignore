@@ -73,6 +73,7 @@ dist/*
 !dist/*.dmg
 !dist/*.app/
 !dist/*.app/**
+!dist/audiofx-pi-aarch64.tar.gz
 build/
 target/
 .work/

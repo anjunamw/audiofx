@@ -5,15 +5,15 @@ umask 077
 
 BOOTSTRAP_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 readonly BOOTSTRAP_DIR
-if [[ ! -r "${BOOTSTRAP_DIR}/inspect.sh" ]]; then
-    printf 'inspect.sh is absent or unreadable\n' >&2
+if [[ ! -r "${BOOTSTRAP_DIR}/connection.sh" ]]; then
+    printf 'Deployment connection library is absent\n' >&2
     exit 1
 fi
-source "${BOOTSTRAP_DIR}/inspect.sh"
+source "${BOOTSTRAP_DIR}/connection.sh"
 
 bootstrap() {
     local rpi_host rpi_user public_key encoded_key secret
-    [[ -r "${ENV_FILE}" ]] || fail 'raspbian/.env is absent or unreadable'
+    [[ -r "${ENV_FILE}" ]] || fail 'Configure .local/hosts.env with the target host credentials'
     [[ -r "${IDENTITY_FILE}.pub" ]] || fail 'The configured SSH public key is absent'
     if ! command -v sshpass >/dev/null; then
         fail 'sshpass is required for this one-time key installation'
@@ -33,7 +33,8 @@ bootstrap() {
         3<<<"${secret}" <"${BOOTSTRAP_DIR}/install_key.sh"
     unset secret
     printf 'Public key installed; verifying key authentication and host capabilities\n'
-    main
+    initialize_connection
+    ssh -T "${SSH_OPTIONS[@]}" "${SSH_TARGET}" 'bash -s' <"${BOOTSTRAP_DIR}/probe_host.sh"
 }
 
 bootstrap

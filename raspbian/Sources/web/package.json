@@ -4,13 +4,13 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.18"
   },
   "allowScripts": {
     "esbuild": true
   },
   "scripts": {
-    "build": "tsc --noEmit && esbuild web/app.ts --bundle --format=esm --target=es2022 --minify --outfile=web/app.js"
+    "build": "tsc --noEmit && esbuild app.ts --bundle --format=esm --target=es2022 --minify --outfile=../../.work/web/app.js"
   },
   "dependencies": {
     "zod": "4.4.3"

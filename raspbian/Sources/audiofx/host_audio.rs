@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 
 pub const NATIVE_MAX_RATE: f64 = 192_000.0;
+pub const ZERO2_MAX_RATE: f64 = 96_000.0;
 pub const EXTERNAL_MAX_RATE: f64 = 768_000.0;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -34,20 +35,31 @@ impl Routing {
             "default" | "sysdefault" | "hdmi" | "Headphones"
         ) || card.starts_with("vc4hdmi")
             || card.starts_with("bcm2835");
-        Ok(if native {
-            NATIVE_MAX_RATE
+        if native {
+            native_rate_limit()
         } else {
-            EXTERNAL_MAX_RATE
-        })
+            Ok(EXTERNAL_MAX_RATE)
+        }
     }
 
     pub fn processing_config(&self, requested: &Config) -> Result<Config, ConfigError> {
         let mut effective = requested.clone();
         let limit = self.sample_rate_limit()?;
-        if limit == NATIVE_MAX_RATE && effective.device.sample_rate > limit {
+        if limit != EXTERNAL_MAX_RATE && effective.device.sample_rate > limit {
             effective.device.sample_rate = limit;
         }
         Ok(effective)
+    }
+}
+
+fn native_rate_limit() -> Result<f64, ConfigError> {
+    match std::fs::read_to_string("/proc/device-tree/model") {
+        Ok(model) if model.starts_with("Raspberry Pi Zero 2 ") => Ok(ZERO2_MAX_RATE),
+        Ok(_) => Ok(NATIVE_MAX_RATE),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(NATIVE_MAX_RATE),
+        Err(error) => Err(ConfigError(format!(
+            "Cannot identify Raspberry Pi model: {error}"
+        ))),
     }
 }
 
@@ -309,7 +321,7 @@ fn stream_audio(
 
 fn output_disconnected(output: &str) -> Result<bool, ConfigError> {
     let card = output_card(output)?;
-    let connector = if card == "vc4hdmi0" {
+    let connector = if matches!(card.as_str(), "vc4hdmi" | "vc4hdmi0") {
         Some("HDMI-A-1")
     } else if card == "vc4hdmi1" {
         Some("HDMI-A-2")

@@ -3,6 +3,14 @@ set -Eeuo pipefail
 IFS=$'\n\t'
 
 readonly GADGET_ROOT=/sys/kernel/config/usb_gadget/audiofx
+if [[ -r /proc/device-tree/model ]]; then
+    case "$(tr -d '\0' </proc/device-tree/model)" in
+    "Raspberry Pi 3 Model B"*)
+        printf 'This Raspberry Pi exposes USB host ports only; USB audio device mode is unavailable\n' >&2
+        exit 1
+        ;;
+    esac
+fi
 declare controller='' serial=''
 for candidate in /sys/class/udc/*; do
     if [[ -e "${candidate}" ]]; then

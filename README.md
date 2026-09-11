@@ -28,7 +28,7 @@ telemetry.**
 > capture; the source controller installs it automatically.
 
 **[Explore the features](#features) · [Quick start](#quick-start) ·
-[Configuration reference](config_README.md) · [Build your own](#distributable-build)**
+[Supported devices](#supported-devices) · [Configuration reference](config_README.md) · [Build your own](#distributable-build)**
 
 ---
 
@@ -60,6 +60,128 @@ telemetry.**
 > **The file is the preset.** The native editor and the DSP engine use the same
 > human-readable configuration. Your chain stays editable, shareable, and easy
 > to version alongside your other presets.
+
+## Supported Devices
+
+**Bring your preset. Know your hardware. Keep your sound.**
+
+On macOS, the ceiling belongs to **your Mac, your audio interface, and your
+effects chain**. A supported 384 kHz device is one part of the equation; the
+computer still has to process every frame on time. There is no universal Mac
+performance promise hiding behind that sample-rate badge.
+
+The Raspberry Pi builds give us fixed hardware to measure. Here is what the
+shipped seven-stage chain actually delivered on **September 11, 2026**:
+
+| Device | Where it stands | Current limits |
+|--------|-----------------|----------------|
+| **macOS · Apple Silicon or Intel** | Your hardware sets the pace. Native controls, system-audio capture, and device-supported processing rates. | macOS 15+. Rate/depth support comes from the selected interface; sustainable DSP load depends on the Mac and the chain. |
+| **Raspberry Pi 5** | **Plenty of headroom.** The full shipped chain processed live iPhone AirPlay audio at 192 kHz; DSP processing at 384 kHz was also demonstrated. | Native outputs are deliberately capped at **192 kHz**. The tested board has 16 GB RAM. Physical 384 kHz output was not verified. |
+| **Raspberry Pi Zero 2 W** | **The whole shipped chain, on the little board.** Live iPhone AirPlay audio ran at **96 kHz** without removing an effect. | Native outputs are capped at **96 kHz**. At 192 kHz, the same chain exceeded its processing budget and repeatedly overran capture. |
+| **Raspberry Pi 3B / 3B+** | **Next on the bench.** | Not yet measured or validated. No supported processing rate is claimed yet. These boards expose USB host ports only; USB audio device mode is unavailable. |
+
+### Pi 5 has room. Zero 2 W has a limit.
+
+The [Pi 5](https://www.raspberrypi.com/products/raspberry-pi-5/) brings four
+2.4 GHz Cortex-A76 cores. The
+[Zero 2 W](https://www.raspberrypi.com/products/raspberry-pi-zero-2-w/) brings four
+1 GHz Cortex-A53 cores and 512 MB RAM. **Four cores does not make them equal.**
+AudioFX processes the chain on one audio worker, so spare cores do not rescue
+a chain that takes longer than its audio deadline.
+
+- **Pi 5 at 192 kHz:** roughly **21% of one core** across the DSP, ALSA, and
+  AirPlay processes, with about **45 MiB** combined resident memory in the
+  recorded run. The earlier 384 kHz run reported about **33% DSP load**.
+- **Zero 2 W at 192 kHz:** roughly **115% reported DSP load**, with **603 capture
+  overruns** in the recorded interval—even on silence. The board ran at 1 GHz
+  with no reported throttling. This rate does not sustain the shipped chain.
+- **Zero 2 W at 96 kHz:** **58% average DSP load**, **61% at the 95th percentile**,
+  and **71% maximum reported load** during the phone-audio measurement. It
+  processed **48.45 seconds of audio over 48.60 seconds of observation**, with
+  zero output clips, no runtime errors, and no capture overruns in the current
+  service log. The audio processes occupied about **39 MiB** of resident memory.
+
+DSP load is the engine's smoothed processing-time measurement against the audio
+deadline. These are observations of the **shipped chain**, not a promise that
+every possible rack fits at the same rate. Add effects, change the workload,
+and watch the meters.
+
+> [!IMPORTANT]
+> **The preset travels. The Pi sets the working rate.** Load a TOML requesting
+> 384 kHz and native output runs at **192 kHz on Pi 5** or **96 kHz on Zero 2 W**.
+> The original TOML rate stays intact for reuse. External DAC routes retain the
+> requested rate; the DAC's formats and the board's processing budget still apply.
+
+### What is working—and what still needs a cable
+
+- **AirPlay into DSP is verified from an iPhone on both boards.** The
+  off-the-shelf Shairport Sync receiver feeds the chain through a 44.1 kHz,
+  stereo, 16-bit ALSA bridge; AudioFX resamples to the processing rate.
+- **The browser keeps the controls and live feedback.** Requests are capped at
+  five updates per second and never pile up. The Zero's measured Wi-Fi run
+  delivered roughly two updates per second, with a 0.79-second 95th-percentile
+  response time. Expect a slower display on the smaller board.
+- **USB audio device mode is configured on both boards.** The Zero needed a
+  reboot to switch its USB controller into peripheral mode. Both playback and
+  capture interfaces are present; external-host enumeration and a physical
+  USB audio round trip remain unverified.
+- **The 3B and 3B+ keep their USB host ports.** Their onboard hub rules out
+  USB audio device mode. The installer leaves that controller alone, preserving
+  the USB and Ethernet path. See Raspberry Pi's
+  [OTG hardware guide](https://pip-assets.raspberrypi.com/categories/685-app-notes-guides-whitepapers/documents/RP-009276-WP-1-Using%20OTG%20mode%20on%20Raspberry%20Pi%20SBCs).
+- **Native HDMI devices are detected, not assumed to share a name.** Pi 5
+  exposes `vc4hdmi0`/`vc4hdmi1`; Zero 2 W exposes `vc4hdmi`. Both boards were
+  measured with HDMI disconnected, so the verified output is DSP monitoring.
+  Audible HDMI playback remains unverified.
+- **Linux runs Linux processors.** The Pi accepts the shared TOML format, but
+  Apple-only effects use Linux equivalents; bit-identical Apple Audio Unit
+  output is not claimed.
+- **Sender compatibility has a boundary too.** An auxiliary pyatv sender
+  crashed the packaged Shairport Sync decoder before audio reached AudioFX.
+  The iPhone path succeeded. That failed probe is excluded from the CPU comparison.
+
+### Put it on your Pi
+
+Grab [`audiofx-pi-aarch64.tar.gz`](dist/audiofx-pi-aarch64.tar.gz) for
+**64-bit Debian 13**, or build the release yourself. **One controller. One
+shared preset. Keep the machine-specific details private.**
+
+Deployment settings live in the ignored `raspbian/.local/hosts.env` file as
+`NAME=value` entries: `RPI_IP` selects the destination, `RPI_BUILD_IP` selects
+the ARM64 Debian build host, and `RPI_USER`/`RPI_PASS` supply its login and sudo
+credentials. SSH uses the operator's `~/.ssh/id_ed25519` key; `ffx.sh bootstrap`
+installs the public key on a fresh target. `RPI_HOST_KEY` selects another address
+entry when working with several boards. No personal path or host address is
+compiled into the project.
+
+```sh
+bash raspbian/build.sh
+bash raspbian/ffx.sh deploy
+bash raspbian/ffx.sh status
+bash raspbian/ffx.sh inspect
+```
+
+The build checks the source, builds browser assets locally, and produces the
+ARM64 archive on `RPI_BUILD_IP`. **Building does not install or restart the
+service.** Deployment installs the existing archive on `RPI_IP` and preserves
+saved presets and routing. Use a larger Pi as the build host and send the same
+release to the Zero; the Zero does not need a compiler or a browser installed.
+
+**Fresh SD card? Package maintenance is part of deployment.** The installer
+runs `apt-get update` and a noninteractive `apt-get upgrade -y` before installing
+ALSA, Shairport Sync, and the other runtime dependencies. The upgrade preserves
+modified package configuration files. No hand-run update step is required.
+
+The control workstation needs Bash, OpenSSH, curl, jq, and a SHA-256 utility.
+Source builds also need Node.js 22.18+, npm, Rust 1.85+, ShellCheck, and shfmt.
+Browser inspection installs Playwright's bundled Chromium, so it does not depend
+on a particular desktop browser installation. For the Zero's rate check, run
+`AUDIOFX_NATIVE_RATE_LIMIT=96000 bash raspbian/ffx.sh inspect`.
+
+`ffx.sh` also handles start, stop, restart, save, reload, preset loading,
+hardware inspection, and measured runtime feedback. Run `bash raspbian/ffx.sh help`
+for the command list. Private settings, dependency caches, browser profiles,
+and measurement logs stay outside the public source and release package.
 
 ## How it works
 
@@ -338,23 +460,33 @@ audiofx/
 │   ├── tools/              # test runners and DSP characterization tools
 │   ├── build.sh            # test, build, sign, and package
 │   └── ffx.sh              # source-build controller
-├── raspbian/               # reserved platform directory; no implementation
+├── raspbian/
+│   ├── Cargo.toml          # Rust package and explicit source/test targets
+│   ├── Cargo.lock          # pinned Rust dependency resolution
+│   ├── config.toml         # relative link to the shared preset
+│   ├── Sources/
+│   │   ├── audiofx/        # Linux DSP and control API
+│   │   └── web/            # browser source and its npm manifests
+│   ├── Tests/             # DSP and configuration compatibility checks
+│   ├── tools/             # build, deployment, host control, and inspection
+│   ├── build.sh            # validate and package the ARM64 release
+│   └── ffx.sh              # Raspberry Pi controller
 ├── config.toml             # shared default listening profile
 ├── config_README.md        # configuration reference
 ├── CHANGELOG.md
 ├── README.md
 ├── LICENSE
-├── dist/                   # macOS application and disk image
+├── dist/                   # macOS releases and Raspberry Pi install package
 └── EQs/                    # optional EQ response exports
 ```
 
-`macos/config.toml` is a relative link to the shared root configuration, preserving
-the package's default CLI and test lookups without a second copy.
+Both platform `config.toml` paths link to the shared root configuration,
+preserving one source for the default listening profile.
 
 The IDE project registers three modules. `audiofx.iml` owns shared root files
 and excludes the platform directories. `macos.iml` owns `macos/`;
-`raspbian.iml` owns `raspbian/`. The Raspbian directory reserves space for a
-future Raspberry Pi version and contains no application code.
+`raspbian.iml` owns `raspbian/`. The Raspbian directory contains the Rust DSP
+service, browser controls, and Raspberry Pi installation and deployment scripts.
 
 Build and controller scripts resolve their files relative to the repository,
 so the checkout location does not affect the shared default configuration.

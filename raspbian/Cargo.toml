@@ -6,6 +6,33 @@ rust-version = "1.85"
 license = "MIT"
 description = "AudioFX DSP and local web controls for Raspberry Pi"
 
+[lib]
+path = "Sources/audiofx/lib.rs"
+
+[[bin]]
+name = "audiofx-pi"
+path = "Sources/audiofx/main.rs"
+
+[[test]]
+name = "basic_effects"
+path = "Tests/basic_effects.rs"
+
+[[test]]
+name = "config_compatibility"
+path = "Tests/config_compatibility.rs"
+
+[[test]]
+name = "custom_effects"
+path = "Tests/custom_effects.rs"
+
+[[test]]
+name = "equalizer"
+path = "Tests/equalizer.rs"
+
+[[test]]
+name = "graph"
+path = "Tests/graph.rs"
+
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
