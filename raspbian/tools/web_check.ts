@@ -65,6 +65,10 @@ try {
     }
     await page.getByRole("button", { name: "Levels", exact: true }).click();
     await page.getByRole("heading", { name: "Levels", exact: true }).waitFor();
+    await page.waitForFunction(running => {
+        const status = document.querySelector("#runtime-status")?.textContent ?? "";
+        return running ? status.startsWith("Running") || status.startsWith("Monitoring") : status.startsWith("Stopped");
+    }, wasRunning);
     await page.screenshot({ path: join(artifacts, "levels.png"), fullPage: true });
     const exported = await page.request.get(new URL("api/export", baseURL).href);
     if (!exported.ok() || await exported.text() !== initial.source) throw new Error("Routing changed the portable TOML");

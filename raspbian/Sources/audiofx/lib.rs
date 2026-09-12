@@ -2,6 +2,7 @@ pub mod application;
 pub mod auto_gain;
 pub mod basic_effects;
 pub mod catalog;
+mod clocked_stream;
 pub mod config;
 pub mod document;
 pub mod dynamics;

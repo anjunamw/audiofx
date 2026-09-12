@@ -78,16 +78,18 @@ shipped seven-stage chain actually delivered on **September 11, 2026**:
 | **macOS · Apple Silicon or Intel** | Your hardware sets the pace. Native controls, system-audio capture, and device-supported processing rates. | macOS 15+. Rate/depth support comes from the selected interface; sustainable DSP load depends on the Mac and the chain. |
 | **Raspberry Pi 5** | **Plenty of headroom.** The full shipped chain processed live iPhone AirPlay audio at 192 kHz; DSP processing at 384 kHz was also demonstrated. | Native outputs are deliberately capped at **192 kHz**. The tested board has 16 GB RAM. Physical 384 kHz output was not verified. |
 | **Raspberry Pi Zero 2 W** | **The whole shipped chain, on the little board.** Live iPhone AirPlay audio ran at **96 kHz** without removing an effect. | Native outputs are capped at **96 kHz**. At 192 kHz, the same chain exceeded its processing budget and repeatedly overran capture. |
-| **Raspberry Pi 3B+** | **Installed and running.** Fresh-image deployment, AirPlay service startup, browser controls, and the native analog PCM stream are verified. | Native processing is capped at **192 kHz**. Sustained live-audio performance and audible analog/HDMI playback remain unverified. USB audio device mode is unavailable. |
+| **Raspberry Pi 3B+** | **The full chain, through both native outputs.** Live iPhone AirPlay audio ran with 192 kHz DSP through the analog and connected HDMI paths. | Native processing is capped at **192 kHz**. The analog driver accepts 192 kHz / 16-bit PCM; the tested HDMI display accepts 48 kHz / 16-bit PCM. USB audio device mode is unavailable. |
 
-### Pi 5 has room. Zero 2 W has a limit.
+### The same chain. Three very different boards.
 
 The [Pi 5](https://www.raspberrypi.com/products/raspberry-pi-5/) brings four
 2.4 GHz Cortex-A76 cores. The
 [Zero 2 W](https://www.raspberrypi.com/products/raspberry-pi-zero-2-w/) brings four
-1 GHz Cortex-A53 cores and 512 MB RAM. **Four cores does not make them equal.**
-AudioFX processes the chain on one audio worker, so spare cores do not rescue
-a chain that takes longer than its audio deadline.
+1 GHz Cortex-A53 cores and 512 MB RAM. The
+[3B+](https://www.raspberrypi.com/products/raspberry-pi-3-model-b-plus/) has four
+1.4 GHz Cortex-A53 cores and 1 GB RAM. **Four cores does not make them equal.**
+AudioFX processes the effects chain on one worker; output clock correction runs
+on another. Each worker still has to meet its own audio deadline.
 
 - **Pi 5 at 192 kHz:** roughly **21% of one core** across the DSP, ALSA, and
   AirPlay processes, with about **45 MiB** combined resident memory in the
@@ -100,27 +102,45 @@ a chain that takes longer than its audio deadline.
   processed **48.45 seconds of audio over 48.60 seconds of observation**, with
   zero output clips, no runtime errors, and no capture overruns in the current
   service log. The audio processes occupied about **39 MiB** of resident memory.
+- **3B+ at 192 kHz:** the full phone-fed chain averaged **83% DSP load on
+  analog** and **84% on HDMI**, with 95th-percentile loads of **84% and 85%**.
+  Each 60-second measurement had zero clips, no runtime errors, and no stops.
+  Both hardware output paths also ran beyond two minutes without ALSA underruns
+  after the clock-synchronization fix.
+- **3B+ at 96 kHz:** **43% average DSP load**, **45% at the 95th percentile**,
+  and **60% maximum** in the 60-second analog run. **More room for your rack.**
+  The same seven effects stayed enabled, with zero clips and no runtime errors.
+
+At 192 kHz, the 3B+ used roughly **1.8–1.9 CPU cores in total**, including the
+output resampler, ALSA, and AirPlay, with about **44 MiB** combined resident
+memory. It held 1.4 GHz at roughly **57°C**, with no reported throttling.
+The Pi 5 and Zero figures above are their earlier recorded runs; their physical
+output paths were not exercised in the 3B+ session.
 
 DSP load is the engine's smoothed processing-time measurement against the audio
-deadline. These are observations of the **shipped chain**, not a promise that
+deadline; it excludes the separate output resampler. These are observations of the **shipped chain**, not a promise that
 every possible rack fits at the same rate. Add effects, change the workload,
 and watch the meters.
 
 > [!IMPORTANT]
 > **The preset travels. The Pi sets the working rate.** Load a TOML requesting
-> 384 kHz and native output runs at **192 kHz on Pi 5** or **96 kHz on Zero 2 W**.
+> 384 kHz and native processing runs at **192 kHz on Pi 5 and 3B+** or **96 kHz on Zero 2 W**.
 > The original TOML rate stays intact for reuse. External DAC routes retain the
 > requested rate; the DAC's formats and the board's processing budget still apply.
 
 ### What is working—and what still needs a cable
 
-- **The 3B+ is on the bench.** The tested board is a Model B Plus Rev 1.3,
-  running 64-bit Debian 13 after automated provisioning. Its analog driver
-  accepts stereo **192 kHz / 16-bit PCM** while the full seven-stage chain runs.
-  The initial silence-only run reported about **84% DSP load** at 1.4 GHz with
-  no throttling. That is a startup observation, not a sustained music benchmark.
-  HDMI is detected but disconnected; its route correctly switches to monitoring.
-- **AirPlay into DSP is verified from an iPhone on Pi 5 and Zero 2 W.** The
+- **The 3B+ runs from a fresh image.** The tested board is a Model B Plus
+  Rev 1.3 running 64-bit Debian 13. Provisioning, browser controls, preset
+  import/export, and both native hardware PCM streams are verified. Analog
+  distortion, electrical bandwidth, and speaker quality remain unmeasured.
+- **Independent clocks stay in step.** A bounded audio queue and band-limited
+  adaptive resampling keep capture and playback synchronized. At the shipped
+  block size, the queue targets **100 ms** and initially fills **300 ms**;
+  larger blocks increase those figures. Native analog output uses at least
+  **80 ms** of driver buffering. That buffering adds latency beyond the DSP
+  block size and AirPlay's own delay.
+- **AirPlay into DSP is verified from an iPhone on all three boards.** The
   off-the-shelf Shairport Sync receiver feeds the chain through a 44.1 kHz,
   stereo, 16-bit ALSA bridge; AudioFX resamples to the processing rate.
 - **The browser keeps the controls and live feedback.** Requests are capped at
@@ -136,9 +156,15 @@ and watch the meters.
   the USB and Ethernet path. See Raspberry Pi's
   [OTG hardware guide](https://pip-assets.raspberrypi.com/categories/685-app-notes-guides-whitepapers/documents/RP-009276-WP-1-Using%20OTG%20mode%20on%20Raspberry%20Pi%20SBCs).
 - **Native HDMI devices are detected, not assumed to share a name.** Pi 5
-  exposes `vc4hdmi0`/`vc4hdmi1`; Zero 2 W exposes `vc4hdmi`. Both boards were
-  measured with HDMI disconnected, so the verified output is DSP monitoring.
-  Audible HDMI playback remains unverified.
+  exposes `vc4hdmi0`/`vc4hdmi1`; Zero 2 W and 3B+ expose `vc4hdmi`. The 3B+
+  delivered the processed stream to a connected display at **48 kHz**, matching
+  its advertised PCM formats. The earlier Pi 5 and Zero measurements used
+  disconnected HDMI routes and verified DSP monitoring only.
+- **Some displays report malformed capabilities.** The bench display includes
+  an invalid extra audio descriptor. Linux prints the informational message
+  `HDMI: audio coding type 0 not expected` while retaining its valid stereo PCM
+  entry. That message continued during the successful HDMI run; it did not
+  prevent the verified PCM output.
 - **Linux runs Linux processors.** The Pi accepts the shared TOML format, but
   Apple-only effects use Linux equivalents; bit-identical Apple Audio Unit
   output is not claimed.
@@ -506,5 +532,7 @@ portable module and Swift package settings are shared.
 - [BlackHole](https://github.com/ExistentialAudio/BlackHole) by Existential Audio —
   the virtual audio driver that makes system-wide capture possible.
 - EQ magnitude plots use the RBJ Audio EQ Cookbook biquad formulas.
+- [Rubato](https://github.com/HEnquist/rubato) supplies the Pi's band-limited
+  adaptive resampler for keeping independent audio clocks synchronized.
 
 This project is released under the [MIT License](LICENSE).

@@ -12,10 +12,11 @@ if ! command -v npm >/dev/null; then
     printf 'Node.js 22.18+ and npm are required to build browser assets\n' >&2
     exit 1
 fi
-mkdir -p "${WEB_DIR}"
-for source_file in package.json package-lock.json tsconfig.json app.ts visualization.ts; do
+mkdir -p "${WEB_DIR}/tools"
+for source_file in package.json package-lock.json tsconfig.json tsconfig.tools.json app.ts visualization.ts; do
     cp "${WEB_SOURCE_DIR}/${source_file}" "${WEB_DIR}/${source_file}"
 done
+cp "${TOOLS_DIR}/web_check.ts" "${TOOLS_DIR}/measure.ts" "${WEB_DIR}/tools/"
 cd -- "${WEB_DIR}"
 npm ci
 npm run build

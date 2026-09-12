@@ -1,12 +1,11 @@
+use crate::clocked_stream::ClockedStream;
 use crate::config::{Config, ConfigError};
 use crate::graph::{Graph, Snapshot};
 use crate::pcm::PcmFormat;
 use serde::{Deserialize, Serialize};
-use std::io::{Read, Write};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::thread::{self, JoinHandle};
 
 pub const NATIVE_MAX_RATE: f64 = 192_000.0;
 pub const ZERO2_MAX_RATE: f64 = 96_000.0;
@@ -85,7 +84,7 @@ pub struct HostAudio {
     stop: Arc<AtomicBool>,
     capture: Option<Child>,
     playback: Option<Child>,
-    worker: Option<JoinHandle<()>>,
+    worker: Option<ClockedStream>,
     monitoring_only: bool,
 }
 
@@ -109,9 +108,7 @@ impl HostAudio {
             .snapshot())
     }
     pub fn running(&self) -> bool {
-        self.worker
-            .as_ref()
-            .is_some_and(|worker| !worker.is_finished())
+        self.worker.as_ref().is_some_and(ClockedStream::running)
     }
     pub fn error(&self) -> Option<String> {
         match self.error.lock() {
@@ -235,11 +232,11 @@ impl HostAudio {
                 return Err(ConfigError(format!("Cannot start ALSA playback: {error}")));
             }
         };
-        let mut source = capture
+        let source = capture
             .stdout
             .take()
             .ok_or_else(|| ConfigError("Capture pipe is unavailable".to_owned()))?;
-        let mut destination = playback
+        let destination = playback
             .stdin
             .take()
             .ok_or_else(|| ConfigError("Playback pipe is unavailable".to_owned()))?;
@@ -248,31 +245,30 @@ impl HostAudio {
             .error
             .lock()
             .map_err(|error| ConfigError(error.to_string()))? = None;
-        let stop = Arc::clone(&self.stop);
-        let errors = Arc::clone(&self.error);
-        let graph = Arc::clone(&self.graph);
         self.capture = Some(capture);
         self.playback = Some(playback);
-        self.worker = Some(thread::spawn(move || {
-            let result = stream_audio(&mut source, &mut destination, &graph, &stop, frames, format);
-            if let Err(error) = result {
-                if !stop.load(Ordering::Acquire) {
-                    let message = error.to_string();
-                    tracing::error!(error = %message, "Audio processing stopped");
-                    match errors.lock() {
-                        Ok(mut errors) => *errors = Some(message),
-                        Err(poison) => {
-                            tracing::error!(error = %poison, "Cannot publish audio failure")
-                        }
-                    }
-                }
+        match ClockedStream::start(
+            source,
+            destination,
+            Arc::clone(&self.graph),
+            Arc::clone(&self.error),
+            Arc::clone(&self.stop),
+            &config.device,
+        ) {
+            Ok(worker) => self.worker = Some(worker),
+            Err(error) => {
+                self.stop()?;
+                return Err(error);
             }
-        }));
+        }
         Ok(())
     }
 
     pub fn stop(&mut self) -> Result<(), ConfigError> {
         self.stop.store(true, Ordering::Release);
+        if let Some(worker) = &self.worker {
+            worker.cancel();
+        }
         for process in [&mut self.capture, &mut self.playback] {
             if let Some(mut child) = process.take() {
                 if child
@@ -290,9 +286,7 @@ impl HostAudio {
             }
         }
         if let Some(worker) = self.worker.take() {
-            worker
-                .join()
-                .map_err(|_| ConfigError("The audio worker terminated unexpectedly".to_owned()))?;
+            worker.join()?;
         }
         Ok(())
     }
@@ -304,33 +298,6 @@ impl Drop for HostAudio {
             tracing::error!(error = %error, "Audio shutdown failed");
         }
     }
-}
-
-fn stream_audio(
-    source: &mut impl Read,
-    destination: &mut impl Write,
-    graph: &Mutex<Graph>,
-    stop: &AtomicBool,
-    count: usize,
-    format: PcmFormat,
-) -> Result<(), ConfigError> {
-    let mut bytes = vec![0_u8; count * 2 * format.sample_bytes()];
-    let mut frames = vec![[0.0_f32; 2]; count];
-    while !stop.load(Ordering::Acquire) {
-        source
-            .read_exact(&mut bytes)
-            .map_err(|error| ConfigError(format!("ALSA capture ended: {error}")))?;
-        format.decode(&bytes, &mut frames);
-        graph
-            .lock()
-            .map_err(|error| ConfigError(error.to_string()))?
-            .process(&mut frames)?;
-        format.encode(&frames, &mut bytes);
-        destination
-            .write_all(&bytes)
-            .map_err(|error| ConfigError(format!("ALSA playback ended: {error}")))?;
-    }
-    Ok(())
 }
 
 fn output_disconnected(output: &str) -> Result<bool, ConfigError> {

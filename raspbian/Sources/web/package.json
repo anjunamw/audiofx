@@ -10,12 +10,13 @@
     "esbuild": true
   },
   "scripts": {
-    "build": "tsc --noEmit && esbuild app.ts --bundle --format=esm --target=es2022 --minify --outfile=../../.work/web/app.js"
+    "build": "tsc --noEmit && tsc --project tsconfig.tools.json && esbuild app.ts --bundle --format=esm --target=es2022 --minify --outfile=../../.work/web/app.js"
   },
   "dependencies": {
     "zod": "4.4.3"
   },
   "devDependencies": {
+    "@types/node": "22.20.2",
     "esbuild": "0.28.1",
     "playwright": "1.63.0",
     "typescript": "6.0.3"

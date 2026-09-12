@@ -68,12 +68,7 @@ __pycache__/
 .venv/
 venv/
 node_modules/
-# Release builds are intentionally published for direct download.
-dist/*
-!dist/*.dmg
-!dist/*.app/
-!dist/*.app/**
-!dist/audiofx-pi-aarch64.tar.gz
+dist/
 build/
 target/
 .work/
@@ -106,8 +101,8 @@ commit_and_push*.sh
 .idea/aws.xml
 .idea/.name
 .idea/jsLibraryMappings.xml
-.idea/material_theme_project_new.xml
 .idea/copilot.data.migration.agent.xml
 .idea/deployment.xml
 .idea/webServers.xml
 .idea/remote-targets.xml
+dist/Audio Effects.app
